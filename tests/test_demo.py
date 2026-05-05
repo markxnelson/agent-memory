@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import json
+import unittest
+from typing import Any
+
+from agent_memory_demo.config import DemoConfig
+from agent_memory_demo.demo import THREAD_1_ID, THREAD_2_ID, run_scripted_demo
+from tests.fakes import FakeConnection, FakeCursor
+from tests.test_tools import FakeRecord, FakeSearchResult
+
+
+class FakeThread:
+    def __init__(self, thread_id: str) -> None:
+        self.thread_id = thread_id
+        self.messages: list[list[dict[str, str]]] = []
+        self.memories: list[dict[str, str | None]] = []
+
+    def add_messages(self, messages: list[dict[str, str]]) -> list[str]:
+        self.messages.append(messages)
+        return [f"{self.thread_id}_msg_{index}" for index, _ in enumerate(messages)]
+
+    def add_memory(self, content: str, memory_id: str | None = None) -> str:
+        self.memories.append({"content": content, "memory_id": memory_id})
+        return memory_id or "generated-memory-id"
+
+
+class FakeMemory:
+    def __init__(self) -> None:
+        self.threads: dict[str, FakeThread] = {}
+        self.agent_profiles: list[tuple[str, str]] = []
+
+    def create_thread(self, thread_id: str, **kwargs: Any) -> FakeThread:
+        thread = FakeThread(thread_id)
+        self.threads[thread_id] = thread
+        return thread
+
+    def search(self, **kwargs: Any) -> list[FakeSearchResult]:
+        return [
+            FakeSearchResult(
+                FakeRecord(
+                    id="mem-1",
+                    record_type="memory",
+                    content="Alex owns router RX-1942 and prefers concise morning updates.",
+                )
+            )
+        ]
+
+    def add_agent(self, agent_id: str, information: str) -> str:
+        self.agent_profiles.append((agent_id, information))
+        return agent_id
+
+
+class ScriptedDemoTest(unittest.TestCase):
+    def test_run_scripted_demo_creates_threads_memories_and_transcript(self) -> None:
+        memory = FakeMemory()
+        connection = FakeConnection(
+            cursor_obj=FakeCursor(
+                errors_by_keyword={"DROP": RuntimeError("ORA-00942 missing")},
+                results_by_keyword={
+                    "COUNT(*)": [(1,)],
+                    "GRAPH_TABLE": [
+                        (
+                            "user_alex",
+                            "acct_river_house",
+                            "router_rx_1942",
+                            "case_wifi_dropout_001",
+                            "policy_router_firmware_before_escalation",
+                        )
+                    ],
+                    "SELECT state_json": [(json.dumps({"status": "open"}),)],
+                },
+            )
+        )
+
+        transcript = run_scripted_demo(
+            config=_config(),
+            connection=connection,
+            memory=memory,
+            openai_client=object(),
+            agent_turn_runner=lambda **kwargs: "Ask for firmware before escalation.",
+        )
+
+        self.assertIn(THREAD_1_ID, memory.threads)
+        self.assertIn(THREAD_2_ID, memory.threads)
+        self.assertEqual(
+            memory.threads[THREAD_1_ID].memories[0]["memory_id"],
+            "mem_alex_router_preference",
+        )
+        self.assertEqual(memory.agent_profiles[0][0], "support_agent")
+        self.assertIn("Checking for auto-extracted memories", transcript.render())
+        self.assertEqual(transcript.final_answer, "Ask for firmware before escalation.")
+
+
+def _config() -> DemoConfig:
+    return DemoConfig(
+        openai_api_key="sk-test",
+        openai_model="gpt-5-mini",
+        openai_embedding_model="text-embedding-3-small",
+        openai_memory_llm_model="gpt-5-mini",
+        oracle_free_image="oracle:test",
+        oracle_memory_table_prefix="OAM_DEMO_",
+        oracle_app_table_prefix="OAM_DEMO_APP_",
+        log_level="INFO",
+    )
+
+
+if __name__ == "__main__":
+    unittest.main()
