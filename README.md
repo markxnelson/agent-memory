@@ -99,6 +99,130 @@ The scripted demo intentionally makes memory behavior visible:
 - The inspection report shows managed Agent Memory tables and app-owned
   companion tables, including JSON case state and graph vertex/edge tables.
 
+## Inspect The Database Yourself
+
+For a quick database evidence report, run:
+
+```bash
+uv run agent-memory-demo inspect-db
+```
+
+This starts a temporary Oracle container, seeds deterministic companion data,
+prints table counts, JSON case state, and graph paths, then tears the container
+down.
+
+For hands-on SQL inspection, keep an interactive demo session open in one
+terminal:
+
+```bash
+uv run agent-memory-demo interactive
+```
+
+Wait for output like:
+
+```text
+Started Oracle demo database at localhost:32838/FREEPDB1
+Seeded companion relational, JSON, graph, and policy data.
+Interactive Oracle AI Agent Memory demo. Type 'quit' to exit.
+you>:
+```
+
+Leave that prompt open. The Oracle container is command-scoped and is removed
+when the command exits, so inspect the database before typing `quit`.
+
+To populate managed memory rows during the interactive run, ask one prompt before
+you inspect, for example:
+
+```text
+For user_id=user_alex and agent_id=support_agent, inspect memory tables and tell me what you can see in one sentence.
+```
+
+In a second terminal, connect with SQLcl, SQL*Plus, or another Oracle SQL tool:
+
+```bash
+sql agent_memory_demo/AgentMemoryDemo1@localhost:32838/FREEPDB1
+```
+
+Replace `32838` with the port printed by your run.
+
+Useful inspection queries:
+
+```sql
+SELECT table_name
+FROM user_tables
+WHERE table_name LIKE 'OAM_DEMO%'
+ORDER BY table_name;
+
+SELECT table_name, column_name, data_type
+FROM user_tab_columns
+WHERE table_name LIKE 'OAM_DEMO%'
+ORDER BY table_name, column_id;
+
+SELECT case_id,
+       title,
+       json_value(state_json, '$.status') AS status,
+       json_value(state_json, '$.next_action') AS next_action,
+       json_value(state_json, '$.escalation_ready') AS escalation_ready
+FROM OAM_DEMO_APP_CASE
+ORDER BY case_id;
+
+SELECT vertex_id, vertex_type, label
+FROM OAM_DEMO_APP_GRAPH_VERTEX
+ORDER BY vertex_type, vertex_id;
+
+SELECT source_vertex_id, relationship_type, target_vertex_id
+FROM OAM_DEMO_APP_GRAPH_EDGE
+ORDER BY edge_id;
+
+SELECT *
+FROM OAM_DEMO_MEMORY
+FETCH FIRST 5 ROWS ONLY;
+
+SELECT *
+FROM OAM_DEMO_RECORD_CHUNKS
+FETCH FIRST 5 ROWS ONLY;
+```
+
+If you do not have a SQL client installed, use the project `oracledb`
+dependency from a second terminal:
+
+```bash
+DEMO_DSN=localhost:32838/FREEPDB1 uv run python - <<'PY'
+import os
+import oracledb
+
+connection = oracledb.connect(
+    user="agent_memory_demo",
+    password="AgentMemoryDemo1",
+    dsn=os.environ["DEMO_DSN"],
+)
+
+with connection.cursor() as cursor:
+    cursor.execute("""
+        SELECT table_name
+        FROM user_tables
+        WHERE table_name LIKE 'OAM_DEMO%'
+        ORDER BY table_name
+    """)
+    print("Tables:")
+    for (table_name,) in cursor:
+        print(f"- {table_name}")
+
+    cursor.execute("""
+        SELECT case_id,
+               json_value(state_json, '$.status') AS status,
+               json_value(state_json, '$.next_action') AS next_action
+        FROM OAM_DEMO_APP_CASE
+        ORDER BY case_id
+    """)
+    print("\nSupport case state:")
+    for row in cursor:
+        print(row)
+
+connection.close()
+PY
+```
+
 ## Troubleshooting
 
 - **Missing OpenAI key:** copy `.env.example` to `.env` and set
