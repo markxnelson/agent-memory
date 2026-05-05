@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 
 _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,127}$")
@@ -11,6 +12,9 @@ _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,127}$")
 
 class SchemaError(ValueError):
     """Raised when app-owned schema names are invalid."""
+
+
+IGNORABLE_DROP_ERROR_CODES = ("ORA-00942", "ORA-04043")
 
 
 @dataclass(frozen=True)
@@ -110,6 +114,25 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
     ]
 
 
+def create_companion_schema(connection: Any, prefix: str) -> None:
+    """Create the app-owned companion schema objects."""
+
+    _execute_statements(connection, create_companion_schema_sql(prefix))
+    _commit(connection)
+
+
+def reset_companion_schema(connection: Any, prefix: str) -> None:
+    """Drop and recreate app-owned companion schema objects."""
+
+    _execute_statements(
+        connection,
+        drop_companion_schema_sql(prefix),
+        ignore_error_codes=IGNORABLE_DROP_ERROR_CODES,
+    )
+    _execute_statements(connection, create_companion_schema_sql(prefix))
+    _commit(connection)
+
+
 def drop_companion_schema_sql(prefix: str) -> list[str]:
     """Return best-effort drop statements in dependency order."""
 
@@ -185,3 +208,29 @@ def _resolve_name(prefix: str, base_name: str) -> str:
 def _validate_identifier(value: str, context: str) -> None:
     if not _IDENTIFIER_PATTERN.fullmatch(value):
         raise SchemaError(f"{context} must be a valid Oracle identifier.")
+
+
+def _execute_statements(
+    connection: Any,
+    statements: list[str],
+    *,
+    ignore_error_codes: tuple[str, ...] = (),
+) -> None:
+    with connection.cursor() as cursor:
+        for statement in statements:
+            try:
+                cursor.execute(statement)
+            except Exception as exc:
+                if not _is_ignorable_error(exc, ignore_error_codes):
+                    raise
+
+
+def _is_ignorable_error(exc: Exception, error_codes: tuple[str, ...]) -> bool:
+    message = str(exc)
+    return any(code in message for code in error_codes)
+
+
+def _commit(connection: Any) -> None:
+    commit = getattr(connection, "commit", None)
+    if callable(commit):
+        commit()

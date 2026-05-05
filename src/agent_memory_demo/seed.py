@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any
+
+from agent_memory_demo.schema import companion_schema_names
 
 
 @dataclass(frozen=True)
@@ -148,3 +151,101 @@ def demo_seed_data() -> DemoSeedData:
             GraphEdgeSeed("edge_followup_case_policy", followup_case_id, policy_id, "USES_POLICY", {}),
         ),
     )
+
+
+def seed_companion_data(connection: Any, prefix: str, seed: DemoSeedData | None = None) -> None:
+    """Insert deterministic companion data into the app-owned schema."""
+
+    data = seed or demo_seed_data()
+    names = companion_schema_names(prefix)
+
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            f"""
+            INSERT INTO {names.customer} (customer_id, display_name, metadata_json)
+            VALUES (:1, :2, :3)
+            """,
+            [
+                (customer.customer_id, customer.display_name, _json(customer.metadata))
+                for customer in data.customers
+            ],
+        )
+        cursor.executemany(
+            f"""
+            INSERT INTO {names.device}
+              (device_id, customer_id, model, serial_number, metadata_json)
+            VALUES (:1, :2, :3, :4, :5)
+            """,
+            [
+                (
+                    device.device_id,
+                    device.customer_id,
+                    device.model,
+                    device.serial_number,
+                    _json(device.metadata),
+                )
+                for device in data.devices
+            ],
+        )
+        cursor.executemany(
+            f"""
+            INSERT INTO {names.support_case}
+              (case_id, customer_id, device_id, title, state_json)
+            VALUES (:1, :2, :3, :4, :5)
+            """,
+            [
+                (
+                    support_case.case_id,
+                    support_case.customer_id,
+                    support_case.device_id,
+                    support_case.title,
+                    _json(support_case.state),
+                )
+                for support_case in data.cases
+            ],
+        )
+        cursor.executemany(
+            f"""
+            INSERT INTO {names.policy} (policy_id, title, content, metadata_json)
+            VALUES (:1, :2, :3, :4)
+            """,
+            [
+                (policy.policy_id, policy.title, policy.content, _json(policy.metadata))
+                for policy in data.policies
+            ],
+        )
+        cursor.executemany(
+            f"""
+            INSERT INTO {names.graph_vertex} (vertex_id, vertex_type, label, metadata_json)
+            VALUES (:1, :2, :3, :4)
+            """,
+            [
+                (vertex.vertex_id, vertex.vertex_type, vertex.label, _json(vertex.metadata))
+                for vertex in data.graph_vertices
+            ],
+        )
+        cursor.executemany(
+            f"""
+            INSERT INTO {names.graph_edge}
+              (edge_id, source_vertex_id, target_vertex_id, relationship_type, metadata_json)
+            VALUES (:1, :2, :3, :4, :5)
+            """,
+            [
+                (
+                    edge.edge_id,
+                    edge.source_vertex_id,
+                    edge.target_vertex_id,
+                    edge.relationship_type,
+                    _json(edge.metadata),
+                )
+                for edge in data.graph_edges
+            ],
+        )
+
+    commit = getattr(connection, "commit", None)
+    if callable(commit):
+        commit()
+
+
+def _json(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
