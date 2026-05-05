@@ -86,6 +86,7 @@ class ToolHandlersTest(unittest.TestCase):
         self.assertEqual(response["results"][0]["id"], "mem-1")
         self.assertEqual(response["results"][0]["record_type"], "memory")
         self.assertEqual(context.memory.search_calls[0]["query"], "concise")
+        self.assertNotIn("record_types", context.memory.search_calls[0])
 
     def test_save_memory_returns_saved_id(self) -> None:
         context = _context()

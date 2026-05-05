@@ -52,7 +52,7 @@ def run_agent_turn(
     tool_context: ToolContext,
     user_message: str,
     instructions: str,
-    max_tool_rounds: int = 4,
+    max_tool_rounds: int = 10,
 ) -> str:
     """Run one Responses API turn, executing function tools until final text."""
 
@@ -101,7 +101,14 @@ def dispatch_tool_call(context: ToolContext, tool_call: ToolCall) -> dict[str, A
     handler = handlers.get(tool_call.name)
     if handler is None:
         raise AgentLoopError(f"Unknown tool call: {tool_call.name}")
-    return handler()
+    try:
+        return handler()
+    except TypeError as exc:
+        return {
+            "error": "invalid_tool_arguments",
+            "tool_name": tool_call.name,
+            "details": str(exc),
+        }
 
 
 def extract_tool_calls(response: Any) -> list[ToolCall]:

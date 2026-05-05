@@ -22,6 +22,8 @@ The demo shows how agent memory can combine several Oracle Database capabilities
 
 The demo uses `gvenzl/oracle-free:23.26.1-slim-faststart` by default. That is the
 local Oracle Database Free 23ai/23c substrate for Oracle AI Agent Memory 26.4.x.
+The container is configured with a dedicated demo application user so the
+managed Agent Memory schema is not created in the `SYSTEM` tablespace.
 
 ## Quickstart
 

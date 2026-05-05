@@ -21,7 +21,10 @@ THREAD_2_ID = "thread_followup_support"
 
 DEMO_INSTRUCTIONS = (
     "You are a support assistant. Use the available tools to retrieve and save "
-    "Oracle-backed memory before answering. Keep the final answer concise."
+    "Oracle-backed memory before answering. For the scripted demo, favor "
+    "search_memory, get_context, explain_relationships, update_case_state, and "
+    "inspect_memory_tables when they are relevant. Keep the final answer to "
+    "three concise bullets."
 )
 
 
@@ -128,8 +131,12 @@ def run_scripted_demo(
         config=config,
         tool_context=tool_context,
         user_message=(
-            "Video calls are unstable again. Use memory and relationship tools to decide "
-            "what support step should happen next."
+            "Video calls are unstable again. Known scope: user_id=user_alex, "
+            "agent_id=support_agent, current thread_id=thread_followup_support, "
+            "current case_id=case_connectivity_followup_002. Use memory and "
+            "relationship tools to connect this to router RX-1942, Alex's "
+            "preferences, and the required support policy. Update the current "
+            "case state with the next action, then answer with the next support step."
         ),
         instructions=DEMO_INSTRUCTIONS,
     )

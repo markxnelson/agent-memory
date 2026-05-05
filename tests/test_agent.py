@@ -69,6 +69,15 @@ class AgentLoopTest(unittest.TestCase):
         with self.assertRaises(AgentLoopError):
             dispatch_tool_call(_context(), ToolCall("call-1", "missing_tool", {}))
 
+    def test_dispatch_invalid_tool_arguments_returns_model_visible_error(self) -> None:
+        response = dispatch_tool_call(
+            _context(),
+            ToolCall("call-1", "update_case_state", {"case_id": "case-1"}),
+        )
+
+        self.assertEqual(response["error"], "invalid_tool_arguments")
+        self.assertEqual(response["tool_name"], "update_case_state")
+
     def test_run_agent_turn_executes_tool_call_and_returns_final_text(self) -> None:
         client = FakeClient(
             [

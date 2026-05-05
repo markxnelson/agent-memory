@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from agent_memory_demo.config import (
@@ -14,11 +15,13 @@ from agent_memory_demo.config import (
     load_config,
 )
 
+EMPTY_DOTENV = Path(os.devnull)
+
 
 class LoadConfigTest(unittest.TestCase):
     def test_uses_defaults_when_optional_values_are_missing(self) -> None:
         with patch.dict(os.environ, {"OPENAI_API_KEY": "sk-test"}, clear=True):
-            config = load_config()
+            config = load_config(dotenv_path=EMPTY_DOTENV)
 
         self.assertEqual(config.openai_api_key, "sk-test")
         self.assertEqual(config.openai_model, DEFAULT_OPENAI_MODEL)
@@ -37,7 +40,7 @@ class LoadConfigTest(unittest.TestCase):
             },
             clear=True,
         ):
-            config = load_config()
+            config = load_config(dotenv_path=EMPTY_DOTENV)
 
         self.assertEqual(config.openai_model, "gpt-custom")
         self.assertEqual(config.openai_memory_llm_model, "gpt-custom")
@@ -45,11 +48,11 @@ class LoadConfigTest(unittest.TestCase):
     def test_requires_openai_key_by_default(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(ConfigError, "OPENAI_API_KEY is required"):
-                load_config()
+                load_config(dotenv_path=EMPTY_DOTENV)
 
     def test_openai_key_can_be_optional_for_database_only_commands(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
-            config = load_config(require_openai_key=False)
+            config = load_config(require_openai_key=False, dotenv_path=EMPTY_DOTENV)
 
         self.assertIsNone(config.openai_api_key)
 
@@ -63,7 +66,7 @@ class LoadConfigTest(unittest.TestCase):
             clear=True,
         ):
             with self.assertRaisesRegex(ConfigError, "ORACLE_MEMORY_TABLE_PREFIX"):
-                load_config()
+                load_config(dotenv_path=EMPTY_DOTENV)
 
 
 if __name__ == "__main__":

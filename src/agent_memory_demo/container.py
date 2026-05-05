@@ -5,9 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from types import TracebackType
 from typing import Any
 
 from agent_memory_demo.config import DemoConfig
+
+DEMO_DATABASE_USERNAME = "agent_memory_demo"
+DEMO_DATABASE_PASSWORD = "AgentMemoryDemo1"
 
 
 class DemoDatabaseError(RuntimeError):
@@ -53,16 +57,24 @@ def start_demo_database(
     factory = container_factory or _default_container_factory
     container = _build_container(factory, config.oracle_free_image)
 
+    running_container = None
     try:
-        with container as running_container:
-            yield DemoDatabase(
-                container=running_container,
-                settings=_connection_settings_from_container(running_container),
-            )
+        running_container = container.__enter__()
     except DemoDatabaseError:
         raise
     except Exception as exc:
         raise _database_start_error(config.oracle_free_image, exc) from exc
+
+    try:
+        yield DemoDatabase(
+            container=running_container,
+            settings=_connection_settings_from_container(running_container),
+        )
+    except BaseException as exc:
+        if not _exit_container(container, type(exc), exc, exc.__traceback__):
+            raise
+    else:
+        _exit_container(container, None, None, None)
 
 
 def create_connection_pool(settings: OracleConnectionSettings, **kwargs: Any) -> Any:
@@ -91,7 +103,11 @@ def _default_container_factory(image: str) -> Any:
     except ImportError as exc:
         raise DemoDatabaseError("Missing dependency 'testcontainers[oracle]'. Run `uv sync` first.") from exc
 
-    return OracleDbContainer(image)
+    return OracleDbContainer(
+        image,
+        username=DEMO_DATABASE_USERNAME,
+        password=DEMO_DATABASE_PASSWORD,
+    )
 
 
 def _build_container(factory: OracleContainerFactory, image: str) -> Any:
@@ -160,3 +176,15 @@ def _database_start_error(image: str, exc: Exception) -> DemoDatabaseError:
         "ORACLE_FREE_IMAGE to another gvenzl/oracle-free faststart tag. "
         f"Original error: {exc}"
     )
+
+
+def _exit_container(
+    container: Any,
+    exc_type: type[BaseException] | None,
+    exc: BaseException | None,
+    traceback: TracebackType | None,
+) -> bool:
+    exit_method = getattr(container, "__exit__", None)
+    if not callable(exit_method):
+        return False
+    return bool(exit_method(exc_type, exc, traceback))

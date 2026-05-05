@@ -5,7 +5,7 @@ from __future__ import annotations
 import typer
 
 from agent_memory_demo import __version__
-from agent_memory_demo.agent import create_openai_client
+from agent_memory_demo.agent import AgentLoopError, create_openai_client
 from agent_memory_demo.config import ConfigError, load_config
 from agent_memory_demo.container import DemoDatabaseError, create_connection_pool, start_demo_database
 from agent_memory_demo.demo import run_interactive_session, run_scripted_demo
@@ -92,7 +92,7 @@ def _with_database_connection_or_exit(config, callback) -> None:
             pool = create_connection_pool(database.settings)
             with pool.acquire() as connection:
                 callback(connection)
-    except (DemoDatabaseError, MemorySetupError) as exc:
+    except (AgentLoopError, DemoDatabaseError, MemorySetupError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=3) from exc
 

@@ -39,12 +39,15 @@ def search_memory(
         thread_id=thread_id,
         exact_thread_match=exact_thread_match,
     )
-    results = context.memory.search(
-        query=query,
-        scope=scope,
-        max_results=max_results,
-        record_types=record_types,
-    )
+    search_kwargs: dict[str, Any] = {
+        "query": query,
+        "scope": scope,
+        "max_results": max_results,
+    }
+    if record_types is not None:
+        search_kwargs["record_types"] = record_types
+
+    results = context.memory.search(**search_kwargs)
     return {
         "query": query,
         "results": [_serialize_search_result(result) for result in results],

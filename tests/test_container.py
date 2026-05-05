@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 from agent_memory_demo.config import DemoConfig
 from agent_memory_demo.container import (
+    DEMO_DATABASE_PASSWORD,
+    DEMO_DATABASE_USERNAME,
     DemoDatabaseError,
     OracleConnectionSettings,
     create_connection_pool,
@@ -37,6 +39,24 @@ class FakeContainer:
 
 
 class ContainerLifecycleTest(unittest.TestCase):
+    def test_default_container_factory_uses_app_user(self) -> None:
+        created: list[dict[str, object]] = []
+
+        class FakeOracleContainer:
+            def __init__(self, image: str, **kwargs: object) -> None:
+                created.append({"image": image, **kwargs})
+
+        fake_module = types.SimpleNamespace(OracleDbContainer=FakeOracleContainer)
+
+        with patch.dict(sys.modules, {"testcontainers.oracle": fake_module}):
+            from agent_memory_demo.container import _default_container_factory
+
+            _default_container_factory("oracle:test")
+
+        self.assertEqual(created[0]["image"], "oracle:test")
+        self.assertEqual(created[0]["username"], DEMO_DATABASE_USERNAME)
+        self.assertEqual(created[0]["password"], DEMO_DATABASE_PASSWORD)
+
     def test_start_demo_database_yields_settings_and_stops_container(self) -> None:
         created: list[FakeContainer] = []
 
@@ -70,6 +90,11 @@ class ContainerLifecycleTest(unittest.TestCase):
         self.assertIn("oracle:test", message)
         self.assertIn("Docker is running", message)
         self.assertIn("docker unavailable", message)
+
+    def test_body_errors_are_not_wrapped_as_startup_errors(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "demo failed"):
+            with start_demo_database(_config(), container_factory=lambda image: FakeContainer(image)):
+                raise RuntimeError("demo failed")
 
     def test_create_connection_pool_uses_oracledb_create_pool(self) -> None:
         calls: list[dict[str, object]] = []
