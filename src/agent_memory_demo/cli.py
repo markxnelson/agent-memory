@@ -6,6 +6,7 @@ import typer
 
 from agent_memory_demo import __version__
 from agent_memory_demo.config import ConfigError, load_config
+from agent_memory_demo.container import DemoDatabaseError, start_demo_database
 
 app = typer.Typer(
     add_completion=False,
@@ -53,16 +54,16 @@ def interactive() -> None:
 def inspect_db() -> None:
     """Start a demo database, seed deterministic data, and print inspection output."""
 
-    _load_config_or_exit(require_openai_key=False)
-    typer.echo("Database inspection will be implemented with the container/schema chunk.")
+    config = _load_config_or_exit(require_openai_key=False)
+    _with_database_or_exit(config, "Database inspection will be implemented in the schema chunk.")
 
 
 @app.command("reset-db")
 def reset_db() -> None:
     """Exercise the destructive demo schema reset path."""
 
-    _load_config_or_exit(require_openai_key=False)
-    typer.echo("Reset behavior will be implemented with the container/schema chunk.")
+    config = _load_config_or_exit(require_openai_key=False)
+    _with_database_or_exit(config, "Reset behavior will be implemented in the schema chunk.")
 
 
 def _load_config_or_exit(*, require_openai_key: bool = True):
@@ -71,3 +72,13 @@ def _load_config_or_exit(*, require_openai_key: bool = True):
     except ConfigError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=2) from exc
+
+
+def _with_database_or_exit(config, message: str) -> None:
+    try:
+        with start_demo_database(config) as database:
+            typer.echo(f"Started Oracle demo database at {database.settings.dsn}")
+            typer.echo(message)
+    except DemoDatabaseError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=3) from exc
