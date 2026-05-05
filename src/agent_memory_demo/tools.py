@@ -156,6 +156,16 @@ def inspect_memory_tables(context: ToolContext) -> dict[str, Any]:
             {"table_name": count.table_name, "row_count": count.row_count}
             for count in report.table_counts
         ],
+        "case_states": [
+            {
+                "case_id": case_state.case_id,
+                "title": case_state.title,
+                "status": case_state.status,
+                "next_action": case_state.next_action,
+                "escalation_ready": case_state.escalation_ready,
+            }
+            for case_state in report.case_states
+        ],
         "graph_paths": [
             {
                 "user_id": row[0],

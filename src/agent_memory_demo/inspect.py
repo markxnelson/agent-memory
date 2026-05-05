@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,14 +26,40 @@ class TableCount:
 
 
 @dataclass(frozen=True)
+class CaseState:
+    case_id: str
+    title: str
+    status: str
+    next_action: str
+    escalation_ready: bool | None
+
+
+@dataclass(frozen=True)
 class InspectionReport:
     table_counts: tuple[TableCount, ...]
+    case_states: tuple[CaseState, ...]
     graph_paths: tuple[tuple[str, str, str, str, str], ...]
 
     def render(self) -> str:
         lines = ["Oracle AI Agent Memory Demo Inspection", "", "Table row counts:"]
         for table_count in self.table_counts:
             lines.append(f"- {table_count.table_name}: {table_count.row_count}")
+
+        lines.extend(["", "Support case JSON state:"])
+        if not self.case_states:
+            lines.append("- none")
+        for case_state in self.case_states:
+            escalation = (
+                "unknown"
+                if case_state.escalation_ready is None
+                else str(case_state.escalation_ready).lower()
+            )
+            lines.append(
+                "- "
+                f"{case_state.case_id} ({case_state.title}): {case_state.status}; "
+                f"next_action={case_state.next_action}; "
+                f"escalation_ready={escalation}"
+            )
 
         lines.extend(["", "Relationship paths:"])
         if not self.graph_paths:
@@ -55,6 +82,7 @@ def build_inspection_report(
     table_names = _inspection_table_names(memory_prefix, app_prefix)
     return InspectionReport(
         table_counts=tuple(_table_count(connection, table_name) for table_name in table_names),
+        case_states=tuple(_case_states(connection, app_prefix)),
         graph_paths=tuple(_graph_paths(connection, app_prefix, user_id)),
     )
 
@@ -94,3 +122,55 @@ def _graph_paths(
     with connection.cursor() as cursor:
         cursor.execute(relationship_traversal_sql(app_prefix), user_id=user_id)
         return [tuple(str(value) for value in row) for row in cursor.fetchall()]
+
+
+def _case_states(connection: Any, app_prefix: str) -> list[CaseState]:
+    names = companion_schema_names(app_prefix)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            SELECT case_id, title, state_json
+            FROM {names.support_case}
+            ORDER BY case_id
+            """
+        )
+        rows = cursor.fetchall()
+
+    case_states: list[CaseState] = []
+    for case_id, title, state_json in rows:
+        state = _json_object(state_json)
+        case_states.append(
+            CaseState(
+                case_id=str(case_id),
+                title=str(title),
+                status=str(state.get("status", "unknown")),
+                next_action=str(state.get("next_action", "unknown")),
+                escalation_ready=_optional_bool(state.get("escalation_ready")),
+            )
+        )
+    return case_states
+
+
+def _json_object(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    if hasattr(value, "read"):
+        value = value.read()
+    if not value:
+        return {}
+    parsed = json.loads(str(value))
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _optional_bool(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return None
+    if isinstance(value, str):
+        lowered = value.lower()
+        if lowered in {"true", "1", "yes"}:
+            return True
+        if lowered in {"false", "0", "no"}:
+            return False
+    return bool(value)

@@ -57,7 +57,7 @@ uv run agent-memory-demo inspect-db
 ```
 
 Starts a fresh Oracle container, seeds deterministic demo data, and prints row
-counts plus graph relationship paths.
+counts, JSON case state, and graph relationship paths.
 
 ```bash
 uv run agent-memory-demo reset-db
@@ -93,7 +93,7 @@ The scripted demo intentionally makes memory behavior visible:
 - Tool calls search memory, save memory, inspect graph relationships, update
   JSON state, and inspect database tables.
 - The inspection report shows managed Agent Memory tables and app-owned
-  companion tables, including graph vertex/edge tables.
+  companion tables, including JSON case state and graph vertex/edge tables.
 
 ## Troubleshooting
 

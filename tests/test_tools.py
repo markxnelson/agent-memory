@@ -151,6 +151,19 @@ class ToolHandlersTest(unittest.TestCase):
             cursor_obj=FakeCursor(
                 results_by_keyword={
                     "COUNT(*)": [(2,)],
+                    "FROM OAM_DEMO_APP_CASE": [
+                        (
+                            "case_wifi_dropout_001",
+                            "Wi-Fi dropouts in home office",
+                            json.dumps(
+                                {
+                                    "status": "open",
+                                    "next_action": "collect_router_firmware_version",
+                                    "escalation_ready": False,
+                                }
+                            ),
+                        )
+                    ],
                     "GRAPH_TABLE": [
                         (
                             "user_alex",
@@ -167,6 +180,7 @@ class ToolHandlersTest(unittest.TestCase):
         response = inspect_memory_tables(_context(connection=connection))
 
         self.assertEqual(response["table_counts"][0]["row_count"], 2)
+        self.assertEqual(response["case_states"][0]["status"], "open")
         self.assertEqual(response["graph_paths"][0]["case_id"], "case_wifi_dropout_001")
 
 
