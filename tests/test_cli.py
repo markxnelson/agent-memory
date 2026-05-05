@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import unittest
+from dataclasses import dataclass
+from unittest.mock import patch
+
+from typer.testing import CliRunner
+
+from agent_memory_demo.cli import app
+from agent_memory_demo.config import DemoConfig
+from agent_memory_demo.container import DemoDatabase
+from tests.fakes import FakeConnection
+
+
+@dataclass
+class FakeSettings:
+    dsn: str = "localhost:1521/FREEPDB1"
+
+
+class FakeDatabaseContext:
+    def __enter__(self) -> DemoDatabase:
+        return DemoDatabase(container=object(), settings=FakeSettings())
+
+    def __exit__(self, *args: object) -> None:
+        pass
+
+
+class FakePool:
+    def __init__(self, connection: FakeConnection) -> None:
+        self.connection = connection
+
+    def acquire(self) -> "FakePool":
+        return self
+
+    def __enter__(self) -> FakeConnection:
+        return self.connection
+
+    def __exit__(self, *args: object) -> None:
+        pass
+
+
+class CliTest(unittest.TestCase):
+    def test_run_command_invokes_scripted_demo(self) -> None:
+        runner = CliRunner()
+        config = _config()
+        connection = FakeConnection()
+
+        with _patch_common(config, connection), patch(
+            "agent_memory_demo.cli.create_memory_client",
+            return_value=object(),
+        ), patch("agent_memory_demo.cli.create_openai_client", return_value=object()), patch(
+            "agent_memory_demo.cli.run_scripted_demo",
+            return_value=type("Transcript", (), {"render": lambda self: "demo transcript"})(),
+        ):
+            result = runner.invoke(app, ["run"])
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Started Oracle demo database", result.output)
+        self.assertIn("demo transcript", result.output)
+
+    def test_reset_db_command_warns_and_resets_schema(self) -> None:
+        runner = CliRunner()
+        config = _config()
+        connection = FakeConnection()
+
+        with _patch_common(config, connection), patch(
+            "agent_memory_demo.cli.reset_companion_schema"
+        ) as reset:
+            result = runner.invoke(app, ["reset-db"])
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("destructive", result.output)
+        reset.assert_called_once_with(connection, "OAM_DEMO_APP_")
+
+
+def _patch_common(config: DemoConfig, connection: FakeConnection):
+    return patch.multiple(
+        "agent_memory_demo.cli",
+        load_config=lambda require_openai_key=True: config,
+        start_demo_database=lambda config: FakeDatabaseContext(),
+        create_connection_pool=lambda settings: FakePool(connection),
+    )
+
+
+def _config() -> DemoConfig:
+    return DemoConfig(
+        openai_api_key="sk-test",
+        openai_model="gpt-5-mini",
+        openai_embedding_model="text-embedding-3-small",
+        openai_memory_llm_model="gpt-5-mini",
+        oracle_free_image="oracle:test",
+        oracle_memory_table_prefix="OAM_DEMO_",
+        oracle_app_table_prefix="OAM_DEMO_APP_",
+        log_level="INFO",
+    )
+
+
+if __name__ == "__main__":
+    unittest.main()
