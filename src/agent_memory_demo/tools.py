@@ -1,1 +1,230 @@
 """Tool handlers exposed to the OpenAI agent loop."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from agent_memory_demo.inspect import build_inspection_report
+from agent_memory_demo.schema import companion_schema_names, relationship_traversal_sql
+
+
+@dataclass(frozen=True)
+class ToolContext:
+    """Dependencies shared by tool handlers."""
+
+    memory: Any
+    connection: Any
+    memory_prefix: str
+    app_prefix: str
+
+
+def search_memory(
+    context: ToolContext,
+    *,
+    query: str,
+    user_id: str,
+    agent_id: str | None = None,
+    thread_id: str | None = None,
+    exact_thread_match: bool = False,
+    record_types: list[str] | None = None,
+    max_results: int = 5,
+) -> dict[str, Any]:
+    """Search Oracle AI Agent Memory and return JSON-serializable results."""
+
+    scope = _search_scope(
+        user_id=user_id,
+        agent_id=agent_id,
+        thread_id=thread_id,
+        exact_thread_match=exact_thread_match,
+    )
+    results = context.memory.search(
+        query=query,
+        scope=scope,
+        max_results=max_results,
+        record_types=record_types,
+    )
+    return {
+        "query": query,
+        "results": [_serialize_search_result(result) for result in results],
+    }
+
+
+def save_memory(
+    context: ToolContext,
+    *,
+    content: str,
+    user_id: str,
+    agent_id: str | None = None,
+    thread_id: str | None = None,
+    memory_id: str | None = None,
+) -> dict[str, Any]:
+    """Save an explicit durable memory."""
+
+    saved_id = context.memory.add_memory(
+        content,
+        user_id=user_id,
+        agent_id=agent_id,
+        thread_id=thread_id,
+        memory_id=memory_id,
+    )
+    return {"memory_id": saved_id, "content": content}
+
+
+def get_context(context: ToolContext, *, thread_id: str) -> dict[str, Any]:
+    """Return a thread context card."""
+
+    thread = context.memory.get_thread(thread_id)
+    context_card = thread.get_context_card()
+    return {
+        "thread_id": thread_id,
+        "content": getattr(context_card, "content", str(context_card)),
+    }
+
+
+def update_case_state(
+    context: ToolContext,
+    *,
+    case_id: str,
+    state_patch: dict[str, Any],
+) -> dict[str, Any]:
+    """Merge a JSON state patch into an app-owned support case."""
+
+    names = companion_schema_names(context.app_prefix)
+    existing_state = _fetch_case_state(context.connection, names.support_case, case_id)
+    updated_state = {**existing_state, **state_patch}
+    with context.connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {names.support_case} SET state_json = :state_json WHERE case_id = :case_id",
+            state_json=_json(updated_state),
+            case_id=case_id,
+        )
+    _commit(context.connection)
+    return {"case_id": case_id, "state": updated_state}
+
+
+def find_related_case(
+    context: ToolContext,
+    *,
+    case_id_or_query: str,
+    user_id: str,
+    max_results: int = 5,
+) -> dict[str, Any]:
+    """Find related cases using Oracle memory similarity search."""
+
+    return search_memory(
+        context,
+        query=case_id_or_query,
+        user_id=user_id,
+        record_types=["memory", "fact", "preference"],
+        max_results=max_results,
+    )
+
+
+def explain_relationships(context: ToolContext, *, user_id: str = "user_alex") -> dict[str, Any]:
+    """Explain relationship-memory paths through Oracle SQL Property Graph."""
+
+    with context.connection.cursor() as cursor:
+        cursor.execute(relationship_traversal_sql(context.app_prefix), user_id=user_id)
+        rows = cursor.fetchall()
+
+    return {
+        "paths": [
+            {
+                "user_id": row[0],
+                "account_id": row[1],
+                "device_id": row[2],
+                "case_id": row[3],
+                "policy_id": row[4],
+            }
+            for row in rows
+        ]
+    }
+
+
+def inspect_memory_tables(context: ToolContext) -> dict[str, Any]:
+    """Return table counts and graph paths for the demo database."""
+
+    report = build_inspection_report(
+        context.connection,
+        memory_prefix=context.memory_prefix,
+        app_prefix=context.app_prefix,
+    )
+    return {
+        "table_counts": [
+            {"table_name": count.table_name, "row_count": count.row_count}
+            for count in report.table_counts
+        ],
+        "graph_paths": [
+            {
+                "user_id": row[0],
+                "account_id": row[1],
+                "device_id": row[2],
+                "case_id": row[3],
+                "policy_id": row[4],
+            }
+            for row in report.graph_paths
+        ],
+    }
+
+
+def _search_scope(
+    *,
+    user_id: str,
+    agent_id: str | None,
+    thread_id: str | None,
+    exact_thread_match: bool,
+) -> Any:
+    try:
+        from oracleagentmemory.apis.searchscope import SearchScope
+    except ImportError:
+        return {
+            "user_id": user_id,
+            "agent_id": agent_id,
+            "thread_id": thread_id,
+            "exact_thread_match": exact_thread_match,
+        }
+
+    return SearchScope(
+        user_id=user_id,
+        agent_id=agent_id,
+        thread_id=thread_id,
+        exact_thread_match=exact_thread_match,
+    )
+
+
+def _serialize_search_result(result: Any) -> dict[str, Any]:
+    record = getattr(result, "record", None)
+    return {
+        "id": getattr(result, "id", getattr(record, "id", None)),
+        "record_type": getattr(record, "record_type", None),
+        "content": getattr(result, "content", getattr(record, "content", None)),
+        "thread_id": getattr(record, "thread_id", None),
+        "user_id": getattr(record, "user_id", None),
+        "agent_id": getattr(record, "agent_id", None),
+    }
+
+
+def _fetch_case_state(connection: Any, table_name: str, case_id: str) -> dict[str, Any]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT state_json FROM {table_name} WHERE case_id = :case_id",
+            case_id=case_id,
+        )
+        row = cursor.fetchone()
+    if not row or not row[0]:
+        return {}
+    if isinstance(row[0], dict):
+        return row[0]
+    return json.loads(row[0])
+
+
+def _json(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _commit(connection: Any) -> None:
+    commit = getattr(connection, "commit", None)
+    if callable(commit):
+        commit()
