@@ -1,33 +1,118 @@
+# Oracle AI Agent Memory Demo
 
-In this repository, we need to build an example application that demonstrates
-how to use Oracle AI Agent Memory using the new python library oracleagentmemory.
-Here is a link for the library:
+This repository is a standalone Python example for using
+[`oracleagentmemory`](https://pypi.org/project/oracleagentmemory/) with the
+OpenAI SDK and a local Oracle Database Free container.
 
-https://pypi.org/project/oracleagentmemory/
+The demo shows how agent memory can combine several Oracle Database capabilities:
 
-And here is a link for the product information.
+- **Facts:** durable memories plus relational customer/device/case records.
+- **Relationships:** Oracle SQL Property Graph / `GRAPH_TABLE` paths.
+- **Context:** threads, messages, summaries, and context cards.
+- **State:** JSON support-case state.
+- **Similarity:** Oracle vector search through Agent Memory record chunks.
+- **Scoped access:** user, agent, and thread memory boundaries.
 
-https://www.oracle.com/database/ai-agent-memory/
+## Prerequisites
 
-I want to create the example using the OpenAI SDK integration.
+- Python 3.10 or newer
+- Docker
+- [`uv`](https://docs.astral.sh/uv/)
+- An OpenAI API key
 
-The example should show how to use different types of memory, and show how those
-are manifest in the Oracle AI Database.
+The demo uses `gvenzl/oracle-free:23.26.1-slim-faststart` by default. That is the
+local Oracle Database Free 23ai/23c substrate for Oracle AI Agent Memory 26.4.x.
 
-The repository should be standalone, so it should use testcontianers-python
-and the latest available 26ai version of the gvenzl container image, and 
-populate the database if necessary at startup, so that you can just clone the
-repositroy and run it right away without any involved setup process.
-Assume the user has python already. 
+## Quickstart
 
-Use uv to manage dependencies.
+```bash
+cp .env.example .env
+# Edit .env and set OPENAI_API_KEY.
+uv sync
+uv run agent-memory-demo run
+```
 
-Stick to well-established Python standards and best practices, like PEP8 for exmaple.
+The `run` command starts an Oracle container, creates demo schema objects,
+seeds deterministic data, runs a scripted support conversation, shows memory
+tool usage, prints the final assistant answer, and includes a database
+inspection report before the container is torn down.
 
-Before writing any code, the first step is to do some extensive research and create
-a detailed requirements plan.  Make sure to highlight the important capabilities
-of the library.
+## Commands
 
-Save the plan in a file in the .ai directory (create it if needed) so that we can 
-get a review and suggestions before starting an implementation. 
+```bash
+uv run agent-memory-demo run
+```
 
+Runs the full scripted demo.
+
+```bash
+uv run agent-memory-demo interactive
+```
+
+Starts an interactive memory-enabled assistant using the same command-scoped
+Oracle container lifecycle.
+
+```bash
+uv run agent-memory-demo inspect-db
+```
+
+Starts a fresh Oracle container, seeds deterministic demo data, and prints row
+counts plus graph relationship paths.
+
+```bash
+uv run agent-memory-demo reset-db
+```
+
+Exercises the destructive companion-schema reset path inside a command-scoped
+container.
+
+## Configuration
+
+Copy `.env.example` to `.env` and set `OPENAI_API_KEY`.
+
+Important defaults:
+
+- `OPENAI_MODEL=gpt-5-mini`
+- `OPENAI_EMBEDDING_MODEL=text-embedding-3-small`
+- `ORACLE_FREE_IMAGE=gvenzl/oracle-free:23.26.1-slim-faststart`
+- `ORACLE_MEMORY_TABLE_PREFIX=OAM_DEMO_`
+- `ORACLE_APP_TABLE_PREFIX=OAM_DEMO_APP_`
+
+The OpenAI SDK drives the assistant tool-calling loop. Oracle Agent Memory uses
+LiteLLM-compatible `Embedder` and `Llm` adapters configured from the same
+environment.
+
+## What To Look For
+
+The scripted demo intentionally makes memory behavior visible:
+
+- Thread 1 stores a support conversation containing durable facts.
+- The demo prints `Checking for auto-extracted memories...`.
+- An explicit durable memory records Alex's router and contact preferences.
+- Thread 2 retrieves earlier context for a follow-up support issue.
+- Tool calls search memory, save memory, inspect graph relationships, update
+  JSON state, and inspect database tables.
+- The inspection report shows managed Agent Memory tables and app-owned
+  companion tables, including graph vertex/edge tables.
+
+## Troubleshooting
+
+- **Missing OpenAI key:** copy `.env.example` to `.env` and set
+  `OPENAI_API_KEY`.
+- **Docker unavailable:** start Docker and rerun the command.
+- **Slow Oracle startup:** keep the default `slim-faststart` image, or set
+  `ORACLE_FREE_IMAGE` to another `gvenzl/oracle-free` faststart tag.
+- **Image unavailable:** set `ORACLE_FREE_IMAGE` to a reachable Oracle Free
+  image tag.
+- **Schema reset concerns:** all app-owned objects use the `OAM_DEMO_APP_`
+  prefix, and managed Agent Memory objects use `OAM_DEMO_`.
+
+## Development
+
+Run the local test suite:
+
+```bash
+PYTHONPATH=src python3 -m unittest discover tests
+```
+
+Most tests use fakes and do not start Docker or call OpenAI.
