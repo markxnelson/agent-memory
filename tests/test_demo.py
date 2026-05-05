@@ -5,7 +5,13 @@ import unittest
 from typing import Any
 
 from agent_memory_demo.config import DemoConfig
-from agent_memory_demo.demo import THREAD_1_ID, THREAD_2_ID, run_interactive_session, run_scripted_demo
+from agent_memory_demo.demo import (
+    INTERACTIVE_THREAD_ID,
+    THREAD_1_ID,
+    THREAD_2_ID,
+    run_interactive_session,
+    run_scripted_demo,
+)
 from tests.fakes import FakeConnection, FakeCursor
 from tests.test_tools import FakeRecord, FakeSearchResult
 
@@ -114,6 +120,7 @@ class InteractiveSessionTest(unittest.TestCase):
         outputs: list[str] = []
         prompts = iter(["help with router", "quit"])
         seen_messages: list[str] = []
+        memory = FakeMemory()
 
         def runner(**kwargs):
             seen_messages.append(kwargs["user_message"])
@@ -122,14 +129,18 @@ class InteractiveSessionTest(unittest.TestCase):
         run_interactive_session(
             config=_config(),
             connection=FakeConnection(),
-            memory=FakeMemory(),
+            memory=memory,
             openai_client=object(),
             prompt_reader=lambda prompt: next(prompts),
             output_writer=outputs.append,
             agent_turn_runner=runner,
         )
 
-        self.assertEqual(seen_messages, ["help with router"])
+        self.assertIn("help with router", seen_messages[0])
+        self.assertIn("current thread_id=thread_interactive_support", seen_messages[0])
+        self.assertIn(INTERACTIVE_THREAD_ID, memory.threads)
+        self.assertEqual(memory.threads[INTERACTIVE_THREAD_ID].messages[0][0]["role"], "user")
+        self.assertEqual(memory.threads[INTERACTIVE_THREAD_ID].messages[1][0]["role"], "assistant")
         self.assertIn("assistant> Ask for firmware.", outputs)
 
 

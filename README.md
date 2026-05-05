@@ -52,7 +52,8 @@ uv run agent-memory-demo interactive
 ```
 
 Starts an interactive memory-enabled assistant using the same command-scoped
-Oracle container lifecycle.
+Oracle container lifecycle. The command seeds the same companion demo data and
+stores your turns in a scoped Agent Memory thread.
 
 ```bash
 uv run agent-memory-demo inspect-db

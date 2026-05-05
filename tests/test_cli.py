@@ -82,10 +82,15 @@ class CliTest(unittest.TestCase):
             return_value=object(),
         ), patch("agent_memory_demo.cli.create_openai_client", return_value=object()), patch(
             "agent_memory_demo.cli.run_interactive_session"
-        ) as session:
+        ) as session, patch("agent_memory_demo.cli.reset_companion_schema") as reset, patch(
+            "agent_memory_demo.cli.seed_companion_data"
+        ) as seed:
             result = runner.invoke(app, ["interactive"])
 
         self.assertEqual(result.exit_code, 0)
+        self.assertIn("Seeded companion", result.output)
+        reset.assert_called_once_with(connection, "OAM_DEMO_APP_")
+        seed.assert_called_once_with(connection, "OAM_DEMO_APP_")
         session.assert_called_once()
 
 

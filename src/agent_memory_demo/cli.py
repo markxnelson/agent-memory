@@ -110,6 +110,9 @@ def _run_scripted_demo_command(config, connection) -> None:
 
 
 def _interactive_command(config, connection) -> None:
+    reset_companion_schema(connection, config.oracle_app_table_prefix)
+    seed_companion_data(connection, config.oracle_app_table_prefix)
+    typer.echo("Seeded companion relational, JSON, graph, and policy data.")
     memory = create_memory_client(connection, config)
     client = create_openai_client()
     run_interactive_session(

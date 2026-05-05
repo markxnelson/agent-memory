@@ -18,6 +18,7 @@ USER_ID = "user_alex"
 AGENT_ID = "support_agent"
 THREAD_1_ID = "thread_initial_support"
 THREAD_2_ID = "thread_followup_support"
+INTERACTIVE_THREAD_ID = "thread_interactive_support"
 
 DEMO_INSTRUCTIONS = (
     "You are a support assistant. Use the available tools to retrieve and save "
@@ -171,6 +172,16 @@ def run_interactive_session(
         memory_prefix=config.oracle_memory_table_prefix,
         app_prefix=config.oracle_app_table_prefix,
     )
+    memory.add_agent(
+        AGENT_ID,
+        "Support assistant: use Oracle-backed memory and relationships before answering.",
+    )
+    thread = memory.create_thread(
+        thread_id=INTERACTIVE_THREAD_ID,
+        user_id=USER_ID,
+        agent_id=AGENT_ID,
+        metadata={"demo_step": "interactive_support"},
+    )
     output_writer("Interactive Oracle AI Agent Memory demo. Type 'quit' to exit.")
 
     while True:
@@ -179,13 +190,15 @@ def run_interactive_session(
             output_writer("Goodbye.")
             return
 
+        thread.add_messages([{"role": "user", "content": user_message}])
         final_answer = agent_turn_runner(
             client=openai_client,
             config=config,
             tool_context=tool_context,
-            user_message=user_message,
+            user_message=_scoped_interactive_message(user_message),
             instructions=DEMO_INSTRUCTIONS,
         )
+        thread.add_messages([{"role": "assistant", "content": final_answer}])
         output_writer(f"assistant> {final_answer}")
 
 
@@ -198,3 +211,13 @@ def _memory_lines(title: str, payload: dict[str, Any]) -> list[str]:
     for result in results:
         lines.append(f"- [{result.get('record_type')}] {result.get('content')}")
     return lines
+
+
+def _scoped_interactive_message(user_message: str) -> str:
+    return (
+        f"{user_message}\n\n"
+        "Known demo scope: user_id=user_alex, agent_id=support_agent, "
+        "current thread_id=thread_interactive_support, "
+        "current case_id=case_connectivity_followup_002. "
+        "Use the Oracle memory and relationship tools when helpful."
+    )
