@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent_memory_demo.schema import companion_schema_names, relationship_traversal_sql
+from agent_memory_demo.schema import IGNORABLE_DROP_ERROR_CODES
 
 
 MANAGED_TABLE_BASE_NAMES = (
@@ -74,8 +75,13 @@ def _inspection_table_names(memory_prefix: str, app_prefix: str) -> tuple[str, .
 
 def _table_count(connection: Any, table_name: str) -> TableCount:
     with connection.cursor() as cursor:
-        cursor.execute(f"SELECT COUNT(*) FROM {table_name}")
-        row = cursor.fetchone()
+        try:
+            cursor.execute(f"SELECT COUNT(*) FROM {table_name}")
+            row = cursor.fetchone()
+        except Exception as exc:
+            if any(code in str(exc) for code in IGNORABLE_DROP_ERROR_CODES):
+                return TableCount(table_name=table_name, row_count=0)
+            raise
 
     return TableCount(table_name=table_name, row_count=int(row[0]) if row else 0)
 

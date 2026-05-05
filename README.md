@@ -100,6 +100,8 @@ The scripted demo intentionally makes memory behavior visible:
 - **Missing OpenAI key:** copy `.env.example` to `.env` and set
   `OPENAI_API_KEY`.
 - **Docker unavailable:** start Docker and rerun the command.
+- **Missing testcontainers Oracle support:** run `uv sync`; the project depends
+  on `testcontainers[oracle]`.
 - **Slow Oracle startup:** keep the default `slim-faststart` image, or set
   `ORACLE_FREE_IMAGE` to another `gvenzl/oracle-free` faststart tag.
 - **Image unavailable:** set `ORACLE_FREE_IMAGE` to a reachable Oracle Free

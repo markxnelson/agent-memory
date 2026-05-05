@@ -9,7 +9,7 @@ dependencies = [
     "oracledb>=3.4.2",
     "oracleagentmemory>=26.4.0",
     "python-dotenv>=1.0",
-    "testcontainers[oracle-free]>=4.14",
+    "testcontainers[oracle]>=4.14",
     "typer>=0.12",
 ]
 

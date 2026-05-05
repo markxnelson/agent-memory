@@ -87,11 +87,9 @@ def create_connection_pool(settings: OracleConnectionSettings, **kwargs: Any) ->
 
 def _default_container_factory(image: str) -> Any:
     try:
-        from testcontainers.oracle_free import OracleDbContainer
+        from testcontainers.oracle import OracleDbContainer
     except ImportError as exc:
-        raise DemoDatabaseError(
-            "Missing dependency 'testcontainers[oracle-free]'. Run `uv sync` first."
-        ) from exc
+        raise DemoDatabaseError("Missing dependency 'testcontainers[oracle]'. Run `uv sync` first.") from exc
 
     return OracleDbContainer(image)
 
@@ -121,7 +119,7 @@ def _connection_settings_from_container(container: Any) -> OracleConnectionSetti
         ),
         password=_call_first_attr(
             container,
-            ("password",),
+            ("password", "oracle_password"),
             default="oracle",
         ),
     )

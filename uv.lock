@@ -15,7 +15,7 @@ dependencies = [
     { name = "oracleagentmemory" },
     { name = "oracledb" },
     { name = "python-dotenv" },
-    { name = "testcontainers", extra = ["oracle-free"] },
+    { name = "testcontainers", extra = ["oracle"] },
     { name = "typer" },
 ]
 
@@ -31,7 +31,7 @@ requires-dist = [
     { name = "oracleagentmemory", specifier = ">=26.4.0" },
     { name = "oracledb", specifier = ">=3.4.2" },
     { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "testcontainers", extras = ["oracle-free"], specifier = ">=4.14" },
+    { name = "testcontainers", extras = ["oracle"], specifier = ">=4.14" },
     { name = "typer", specifier = ">=0.12" },
 ]
 
@@ -2357,7 +2357,7 @@ wheels = [
 ]
 
 [package.optional-dependencies]
-oracle-free = [
+oracle = [
     { name = "oracledb" },
     { name = "sqlalchemy" },
 ]

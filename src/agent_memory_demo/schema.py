@@ -14,7 +14,7 @@ class SchemaError(ValueError):
     """Raised when app-owned schema names are invalid."""
 
 
-IGNORABLE_DROP_ERROR_CODES = ("ORA-00942", "ORA-04043")
+IGNORABLE_DROP_ERROR_CODES = ("ORA-00942", "ORA-04043", "ORA-42421")
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
         CREATE TABLE {names.customer} (
           customer_id VARCHAR2(128) PRIMARY KEY,
           display_name VARCHAR2(256) NOT NULL,
-          metadata_json JSON
+          metadata_json CLOB CHECK (metadata_json IS JSON)
         )
         """,
         f"""
@@ -63,7 +63,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           customer_id VARCHAR2(128) NOT NULL,
           model VARCHAR2(128) NOT NULL,
           serial_number VARCHAR2(128) NOT NULL,
-          metadata_json JSON,
+          metadata_json CLOB CHECK (metadata_json IS JSON),
           CONSTRAINT {names.device}_CUSTOMER_FK FOREIGN KEY (customer_id)
             REFERENCES {names.customer}(customer_id)
         )
@@ -74,7 +74,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           customer_id VARCHAR2(128) NOT NULL,
           device_id VARCHAR2(128),
           title VARCHAR2(512) NOT NULL,
-          state_json JSON,
+          state_json CLOB CHECK (state_json IS JSON),
           CONSTRAINT {names.support_case}_CUSTOMER_FK FOREIGN KEY (customer_id)
             REFERENCES {names.customer}(customer_id),
           CONSTRAINT {names.support_case}_DEVICE_FK FOREIGN KEY (device_id)
@@ -86,7 +86,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           policy_id VARCHAR2(128) PRIMARY KEY,
           title VARCHAR2(512) NOT NULL,
           content CLOB NOT NULL,
-          metadata_json JSON
+          metadata_json CLOB CHECK (metadata_json IS JSON)
         )
         """,
         f"""
@@ -94,7 +94,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           vertex_id VARCHAR2(128) PRIMARY KEY,
           vertex_type VARCHAR2(64) NOT NULL,
           label VARCHAR2(512) NOT NULL,
-          metadata_json JSON
+          metadata_json CLOB CHECK (metadata_json IS JSON)
         )
         """,
         f"""
@@ -103,7 +103,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           source_vertex_id VARCHAR2(128) NOT NULL,
           target_vertex_id VARCHAR2(128) NOT NULL,
           relationship_type VARCHAR2(64) NOT NULL,
-          metadata_json JSON,
+          metadata_json CLOB CHECK (metadata_json IS JSON),
           CONSTRAINT {names.graph_edge}_SOURCE_FK FOREIGN KEY (source_vertex_id)
             REFERENCES {names.graph_vertex}(vertex_id),
           CONSTRAINT {names.graph_edge}_TARGET_FK FOREIGN KEY (target_vertex_id)
@@ -189,11 +189,11 @@ def relationship_traversal_sql(prefix: str) -> str:
         AND has_case.relationship_type = 'HAS_CASE'
         AND uses_policy.relationship_type = 'USES_POLICY'
       COLUMNS (
-        user_id VARCHAR2(128) PATH user_node.vertex_id,
-        account_id VARCHAR2(128) PATH account_node.vertex_id,
-        device_id VARCHAR2(128) PATH device_node.vertex_id,
-        case_id VARCHAR2(128) PATH case_node.vertex_id,
-        policy_id VARCHAR2(128) PATH policy_node.vertex_id
+        user_node.vertex_id AS user_id,
+        account_node.vertex_id AS account_id,
+        device_node.vertex_id AS device_id,
+        case_node.vertex_id AS case_id,
+        policy_node.vertex_id AS policy_id
       )
     )
     """
