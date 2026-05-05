@@ -77,6 +77,7 @@ Important defaults:
 
 - `OPENAI_MODEL=gpt-5-mini`
 - `OPENAI_EMBEDDING_MODEL=text-embedding-3-small`
+- `OPENAI_MEMORY_LLM_MODEL=gpt-5-mini`
 - `ORACLE_FREE_IMAGE=gvenzl/oracle-free:23.26.1-slim-faststart`
 - `ORACLE_MEMORY_TABLE_PREFIX=OAM_DEMO_`
 - `ORACLE_APP_TABLE_PREFIX=OAM_DEMO_APP_`
@@ -117,7 +118,7 @@ The scripted demo intentionally makes memory behavior visible:
 Run the local test suite:
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover tests
+uv run python -m unittest discover tests
 ```
 
 Most tests use fakes and do not start Docker or call OpenAI.
