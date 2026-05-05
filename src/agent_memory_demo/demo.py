@@ -10,8 +10,13 @@ from agent_memory_demo.agent import run_agent_turn
 from agent_memory_demo.config import DemoConfig
 from agent_memory_demo.inspect import build_inspection_report
 from agent_memory_demo.schema import reset_companion_schema
-from agent_memory_demo.seed import seed_companion_data
-from agent_memory_demo.tools import ToolContext, search_memory
+from agent_memory_demo.seed import seed_companion_data, seed_memory_records
+from agent_memory_demo.tools import (
+    ToolContext,
+    explain_relationships,
+    find_related_case,
+    search_memory,
+)
 
 
 USER_ID = "user_alex"
@@ -23,9 +28,9 @@ INTERACTIVE_THREAD_ID = "thread_interactive_support"
 DEMO_INSTRUCTIONS = (
     "You are a support assistant. Use the available tools to retrieve and save "
     "Oracle-backed memory before answering. For the scripted demo, favor "
-    "search_memory, get_context, explain_relationships, update_case_state, and "
-    "inspect_memory_tables when they are relevant. Keep the final answer to "
-    "three concise bullets."
+    "search_memory, find_related_case, get_context, explain_relationships, "
+    "update_case_state, and inspect_memory_tables when they are relevant. Keep "
+    "the final answer to three concise bullets."
 )
 
 
@@ -76,7 +81,9 @@ def run_scripted_demo(
         },
         {
             "role": "assistant",
-            "content": "I will check the router history and collect firmware details before escalation.",
+            "content": (
+                "I will check the router history and collect firmware details before escalation."
+            ),
         },
     ]
     thread_1.add_messages(initial_messages)
@@ -110,6 +117,11 @@ def run_scripted_demo(
         "Support assistant: ask for router firmware before escalating Model X connectivity cases.",
     )
     lines.append("Saved support-agent profile guidance.")
+    seeded_memory_ids = seed_memory_records(memory)
+    lines.append(
+        f"Seeded {len(seeded_memory_ids)} explicit case and policy memories "
+        "for similarity search."
+    )
 
     thread_2 = memory.create_thread(
         thread_id=THREAD_2_ID,
@@ -121,11 +133,25 @@ def run_scripted_demo(
         [
             {
                 "role": "user",
-                "content": "Video calls are unstable again. Is this related to my earlier router issue?",
+                "content": (
+                    "Video calls are unstable again. Is this related to my earlier router issue?"
+                ),
             }
         ]
     )
     lines.append("Added Thread 2 follow-up message.")
+
+    similar_cases = find_related_case(
+        tool_context,
+        case_id_or_query="unstable video calls with packet loss on Model X router",
+        user_id=USER_ID,
+        agent_id=AGENT_ID,
+        max_results=3,
+    )
+    lines.extend(_memory_lines("Similarity search results for the follow-up case", similar_cases))
+
+    relationship_paths = explain_relationships(tool_context, user_id=USER_ID)
+    lines.extend(_relationship_lines("Graph relationship paths for user_alex", relationship_paths))
 
     final_answer = agent_turn_runner(
         client=openai_client,
@@ -135,9 +161,10 @@ def run_scripted_demo(
             "Video calls are unstable again. Known scope: user_id=user_alex, "
             "agent_id=support_agent, current thread_id=thread_followup_support, "
             "current case_id=case_connectivity_followup_002. Use memory and "
-            "relationship tools to connect this to router RX-1942, Alex's "
-            "preferences, and the required support policy. Update the current "
-            "case state with the next action, then answer with the next support step."
+            "similarity, relationship, and case-state tools to connect this to "
+            "router RX-1942, Alex's preferences, prior similar cases, and the "
+            "required support policy. Update the current case state with the "
+            "next action, then answer with the next support step."
         ),
         instructions=DEMO_INSTRUCTIONS,
     )
@@ -210,6 +237,21 @@ def _memory_lines(title: str, payload: dict[str, Any]) -> list[str]:
         return lines
     for result in results:
         lines.append(f"- [{result.get('record_type')}] {result.get('content')}")
+    return lines
+
+
+def _relationship_lines(title: str, payload: dict[str, Any]) -> list[str]:
+    lines = [f"{title}:"]
+    paths = payload.get("paths") or []
+    if not paths:
+        lines.append("- none found")
+        return lines
+    for path in paths:
+        lines.append(
+            "- "
+            f"{path.get('user_id')} -> {path.get('account_id')} -> "
+            f"{path.get('device_id')} -> {path.get('case_id')} -> {path.get('policy_id')}"
+        )
     return lines
 
 

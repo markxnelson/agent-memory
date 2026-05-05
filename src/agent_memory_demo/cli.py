@@ -7,12 +7,17 @@ import typer
 from agent_memory_demo import __version__
 from agent_memory_demo.agent import AgentLoopError, create_openai_client
 from agent_memory_demo.config import ConfigError, load_config
-from agent_memory_demo.container import DemoDatabaseError, create_connection_pool, start_demo_database
-from agent_memory_demo.demo import run_interactive_session, run_scripted_demo
+from agent_memory_demo.container import (
+    DemoDatabaseError,
+    create_connection_pool,
+    start_demo_database,
+)
+from agent_memory_demo.demo import USER_ID, run_interactive_session, run_scripted_demo
 from agent_memory_demo.inspect import build_inspection_report
 from agent_memory_demo.memory import MemorySetupError, create_memory_client
 from agent_memory_demo.schema import reset_companion_schema
-from agent_memory_demo.seed import seed_companion_data
+from agent_memory_demo.seed import seed_companion_data, seed_memory_records
+from agent_memory_demo.tools import ToolContext, explain_relationships, find_related_case
 
 app = typer.Typer(
     add_completion=False,
@@ -66,7 +71,21 @@ def inspect_db() -> None:
     """Start a demo database, seed deterministic data, and print inspection output."""
 
     config = _load_config_or_exit(require_openai_key=False)
-    _with_database_connection_or_exit(config, lambda connection: _inspect_db_command(config, connection))
+    _with_database_connection_or_exit(
+        config,
+        lambda connection: _inspect_db_command(config, connection),
+    )
+
+
+@app.command("verify-memory")
+def verify_memory() -> None:
+    """Verify live graph traversal and vector-backed memory similarity."""
+
+    config = _load_config_or_exit()
+    _with_database_connection_or_exit(
+        config,
+        lambda connection: _verify_memory_command(config, connection),
+    )
 
 
 @app.command("reset-db")
@@ -74,7 +93,10 @@ def reset_db() -> None:
     """Exercise the destructive demo schema reset path."""
 
     config = _load_config_or_exit(require_openai_key=False)
-    _with_database_connection_or_exit(config, lambda connection: _reset_db_command(config, connection))
+    _with_database_connection_or_exit(
+        config,
+        lambda connection: _reset_db_command(config, connection),
+    )
 
 
 def _load_config_or_exit(*, require_openai_key: bool = True):
@@ -114,6 +136,8 @@ def _interactive_command(config, connection) -> None:
     seed_companion_data(connection, config.oracle_app_table_prefix)
     typer.echo("Seeded companion relational, JSON, graph, and policy data.")
     memory = create_memory_client(connection, config)
+    seeded_memory_ids = seed_memory_records(memory)
+    typer.echo(f"Seeded {len(seeded_memory_ids)} explicit case and policy memories.")
     client = create_openai_client()
     run_interactive_session(
         config=config,
@@ -134,6 +158,53 @@ def _inspect_db_command(config, connection) -> None:
         app_prefix=config.oracle_app_table_prefix,
     )
     typer.echo(report.render())
+
+
+def _verify_memory_command(config, connection) -> None:
+    reset_companion_schema(connection, config.oracle_app_table_prefix)
+    seed_companion_data(connection, config.oracle_app_table_prefix)
+    memory = create_memory_client(connection, config)
+    seeded_memory_ids = seed_memory_records(memory)
+
+    tool_context = ToolContext(
+        memory=memory,
+        connection=connection,
+        memory_prefix=config.oracle_memory_table_prefix,
+        app_prefix=config.oracle_app_table_prefix,
+    )
+    relationships = explain_relationships(tool_context, user_id=USER_ID)
+    similar_cases = find_related_case(
+        tool_context,
+        case_id_or_query="video calls freeze because Model X router drops Wi-Fi packets",
+        user_id=USER_ID,
+        agent_id="support_agent",
+        max_results=5,
+    )
+
+    typer.echo("Oracle AI Agent Memory live verification")
+    typer.echo("")
+    typer.echo(f"Seeded explicit memory records: {len(seeded_memory_ids)}")
+    typer.echo("")
+    typer.echo("Graph relationship paths from Oracle SQL Property Graph:")
+    for path in relationships["paths"]:
+        typer.echo(
+            "- "
+            f"{path['user_id']} -> {path['account_id']} -> {path['device_id']} -> "
+            f"{path['case_id']} -> {path['policy_id']}"
+        )
+
+    typer.echo("")
+    typer.echo("Vector-backed similarity search results from Oracle Agent Memory:")
+    for result in similar_cases["results"]:
+        typer.echo(f"- [{result['record_type']}] {result['content']}")
+
+    result_text = "\n".join(str(result["content"]) for result in similar_cases["results"])
+    if "case_wifi_dropout_001" in result_text:
+        typer.echo("")
+        typer.echo("Acceptance: PASS - similar prior router case was retrieved.")
+        return
+
+    raise typer.Exit(code=4)
 
 
 def _reset_db_command(config, connection) -> None:

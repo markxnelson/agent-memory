@@ -112,6 +112,7 @@ def find_related_case(
     *,
     case_id_or_query: str,
     user_id: str,
+    agent_id: str | None = None,
     max_results: int = 5,
 ) -> dict[str, Any]:
     """Find related cases using Oracle memory similarity search."""
@@ -120,6 +121,7 @@ def find_related_case(
         context,
         query=case_id_or_query,
         user_id=user_id,
+        agent_id=agent_id,
         record_types=["memory", "fact", "preference"],
         max_results=max_results,
     )

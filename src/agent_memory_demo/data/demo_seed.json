@@ -1,0 +1,310 @@
+{
+  "customers": [
+    {
+      "customer_id": "acct_river_house",
+      "display_name": "River House account",
+      "metadata": {
+        "primary_user_id": "user_alex",
+        "preferred_contact_window": "before_10_am",
+        "support_tier": "premium_home"
+      }
+    },
+    {
+      "customer_id": "acct_maple_loft",
+      "display_name": "Maple Loft account",
+      "metadata": {
+        "primary_user_id": "user_priya",
+        "preferred_contact_window": "afternoons",
+        "support_tier": "standard_home"
+      }
+    },
+    {
+      "customer_id": "acct_cedar_studio",
+      "display_name": "Cedar Studio account",
+      "metadata": {
+        "primary_user_id": "user_morgan",
+        "preferred_contact_window": "evenings",
+        "support_tier": "small_business"
+      }
+    }
+  ],
+  "devices": [
+    {
+      "device_id": "router_rx_1942",
+      "customer_id": "acct_river_house",
+      "model": "Model X router",
+      "serial_number": "RX-1942",
+      "metadata": {
+        "location": "home office",
+        "firmware_required_before_escalation": true
+      }
+    },
+    {
+      "device_id": "mesh_rx_1942_node_b",
+      "customer_id": "acct_river_house",
+      "model": "Model X mesh node",
+      "serial_number": "RX-1942-B",
+      "metadata": {
+        "location": "upstairs hallway",
+        "paired_router_id": "router_rx_1942"
+      }
+    },
+    {
+      "device_id": "thermostat_th_88",
+      "customer_id": "acct_maple_loft",
+      "model": "ThermoSmart 88",
+      "serial_number": "TH-8801",
+      "metadata": {
+        "location": "living room",
+        "battery_powered": true
+      }
+    },
+    {
+      "device_id": "camera_cam_77",
+      "customer_id": "acct_cedar_studio",
+      "model": "SecureCam 77",
+      "serial_number": "CAM-7704",
+      "metadata": {
+        "location": "front entry",
+        "cloud_recording_enabled": true
+      }
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "case_wifi_dropout_001",
+      "customer_id": "acct_river_house",
+      "device_id": "router_rx_1942",
+      "title": "Wi-Fi dropouts in home office",
+      "state": {
+        "status": "open",
+        "symptoms": ["wifi_dropout", "home_office", "video_call_freeze"],
+        "next_action": "collect_router_firmware_version",
+        "escalation_ready": false,
+        "priority": "medium"
+      }
+    },
+    {
+      "case_id": "case_connectivity_followup_002",
+      "customer_id": "acct_river_house",
+      "device_id": "router_rx_1942",
+      "title": "Intermittent connectivity during video calls",
+      "state": {
+        "status": "triage",
+        "symptoms": ["intermittent_connectivity", "video_call_instability", "brief_packet_loss"],
+        "next_action": "compare_with_prior_wifi_dropout_case",
+        "escalation_ready": false,
+        "priority": "medium"
+      }
+    },
+    {
+      "case_id": "case_mesh_roaming_003",
+      "customer_id": "acct_river_house",
+      "device_id": "mesh_rx_1942_node_b",
+      "title": "Phone sticks to distant mesh node",
+      "state": {
+        "status": "monitoring",
+        "symptoms": ["sticky_client", "weak_signal_upstairs"],
+        "next_action": "monitor_after_band_steering_change",
+        "escalation_ready": false,
+        "priority": "low"
+      }
+    },
+    {
+      "case_id": "case_guest_network_004",
+      "customer_id": "acct_river_house",
+      "device_id": "router_rx_1942",
+      "title": "Guest network devices cannot print",
+      "state": {
+        "status": "resolved",
+        "symptoms": ["guest_network_isolation", "printer_unreachable"],
+        "next_action": "none",
+        "escalation_ready": false,
+        "priority": "low"
+      }
+    },
+    {
+      "case_id": "case_thermostat_schedule_101",
+      "customer_id": "acct_maple_loft",
+      "device_id": "thermostat_th_88",
+      "title": "Thermostat ignores weekend schedule",
+      "state": {
+        "status": "waiting_on_customer",
+        "symptoms": ["schedule_override", "weekend_only"],
+        "next_action": "request_schedule_export",
+        "escalation_ready": false,
+        "priority": "low"
+      }
+    },
+    {
+      "case_id": "case_thermostat_wifi_102",
+      "customer_id": "acct_maple_loft",
+      "device_id": "thermostat_th_88",
+      "title": "Thermostat disconnects overnight",
+      "state": {
+        "status": "triage",
+        "symptoms": ["overnight_disconnect", "low_signal"],
+        "next_action": "check_battery_and_signal_history",
+        "escalation_ready": false,
+        "priority": "medium"
+      }
+    },
+    {
+      "case_id": "case_camera_motion_201",
+      "customer_id": "acct_cedar_studio",
+      "device_id": "camera_cam_77",
+      "title": "Camera motion alerts delayed",
+      "state": {
+        "status": "open",
+        "symptoms": ["delayed_motion_alerts", "cloud_clip_delay"],
+        "next_action": "collect_network_latency_and_firmware",
+        "escalation_ready": false,
+        "priority": "medium"
+      }
+    },
+    {
+      "case_id": "case_camera_storage_202",
+      "customer_id": "acct_cedar_studio",
+      "device_id": "camera_cam_77",
+      "title": "Cloud clips missing for front entry camera",
+      "state": {
+        "status": "resolved",
+        "symptoms": ["missing_clips", "subscription_sync"],
+        "next_action": "none",
+        "escalation_ready": false,
+        "priority": "low"
+      }
+    }
+  ],
+  "policies": [
+    {
+      "policy_id": "policy_router_firmware_before_escalation",
+      "title": "Router escalation prerequisite",
+      "content": "Before escalating Model X router connectivity issues, ask for the firmware version, recent reboot history, wired speed-test result, and whether dropouts occur near the affected room.",
+      "metadata": {
+        "applies_to_model": "Model X router",
+        "capability": "network_connectivity"
+      }
+    },
+    {
+      "policy_id": "policy_mesh_roaming_adjustment",
+      "title": "Mesh roaming troubleshooting",
+      "content": "For sticky-client or roaming reports, check mesh placement, RSSI, band steering, and client roaming logs before replacing hardware.",
+      "metadata": {
+        "applies_to_model": "Model X mesh node",
+        "capability": "wireless_roaming"
+      }
+    },
+    {
+      "policy_id": "policy_thermostat_schedule_export",
+      "title": "Thermostat schedule investigation",
+      "content": "For schedule complaints, request the exported schedule, timezone, occupancy mode, and recent manual overrides before escalation.",
+      "metadata": {
+        "applies_to_model": "ThermoSmart 88",
+        "capability": "device_state"
+      }
+    },
+    {
+      "policy_id": "policy_camera_cloud_latency",
+      "title": "Camera cloud latency triage",
+      "content": "For delayed camera alerts or missing clips, compare device firmware, upstream bandwidth, cloud sync state, and notification latency.",
+      "metadata": {
+        "applies_to_model": "SecureCam 77",
+        "capability": "cloud_video"
+      }
+    }
+  ],
+  "graph_vertices": [
+    {"vertex_id": "user_alex", "vertex_type": "user", "label": "Alex", "metadata": {"memory_scope": "user_alex"}},
+    {"vertex_id": "user_priya", "vertex_type": "user", "label": "Priya", "metadata": {"memory_scope": "user_priya"}},
+    {"vertex_id": "user_morgan", "vertex_type": "user", "label": "Morgan", "metadata": {"memory_scope": "user_morgan"}},
+    {"vertex_id": "acct_river_house", "vertex_type": "account", "label": "River House account", "metadata": {}},
+    {"vertex_id": "acct_maple_loft", "vertex_type": "account", "label": "Maple Loft account", "metadata": {}},
+    {"vertex_id": "acct_cedar_studio", "vertex_type": "account", "label": "Cedar Studio account", "metadata": {}},
+    {"vertex_id": "router_rx_1942", "vertex_type": "device", "label": "Model X router RX-1942", "metadata": {}},
+    {"vertex_id": "mesh_rx_1942_node_b", "vertex_type": "device", "label": "Model X mesh node RX-1942-B", "metadata": {}},
+    {"vertex_id": "thermostat_th_88", "vertex_type": "device", "label": "ThermoSmart 88 TH-8801", "metadata": {}},
+    {"vertex_id": "camera_cam_77", "vertex_type": "device", "label": "SecureCam 77 CAM-7704", "metadata": {}},
+    {"vertex_id": "case_wifi_dropout_001", "vertex_type": "case", "label": "Prior Wi-Fi dropout case", "metadata": {}},
+    {"vertex_id": "case_connectivity_followup_002", "vertex_type": "case", "label": "Follow-up connectivity case", "metadata": {}},
+    {"vertex_id": "case_mesh_roaming_003", "vertex_type": "case", "label": "Mesh roaming case", "metadata": {}},
+    {"vertex_id": "case_guest_network_004", "vertex_type": "case", "label": "Guest printing case", "metadata": {}},
+    {"vertex_id": "case_thermostat_schedule_101", "vertex_type": "case", "label": "Thermostat schedule case", "metadata": {}},
+    {"vertex_id": "case_thermostat_wifi_102", "vertex_type": "case", "label": "Thermostat Wi-Fi case", "metadata": {}},
+    {"vertex_id": "case_camera_motion_201", "vertex_type": "case", "label": "Camera alert latency case", "metadata": {}},
+    {"vertex_id": "case_camera_storage_202", "vertex_type": "case", "label": "Camera storage sync case", "metadata": {}},
+    {"vertex_id": "policy_router_firmware_before_escalation", "vertex_type": "policy", "label": "Router escalation prerequisite", "metadata": {}},
+    {"vertex_id": "policy_mesh_roaming_adjustment", "vertex_type": "policy", "label": "Mesh roaming troubleshooting", "metadata": {}},
+    {"vertex_id": "policy_thermostat_schedule_export", "vertex_type": "policy", "label": "Thermostat schedule investigation", "metadata": {}},
+    {"vertex_id": "policy_camera_cloud_latency", "vertex_type": "policy", "label": "Camera cloud latency triage", "metadata": {}}
+  ],
+  "graph_edges": [
+    {"edge_id": "edge_user_alex_account", "source_vertex_id": "user_alex", "target_vertex_id": "acct_river_house", "relationship_type": "OWNS_ACCOUNT", "metadata": {}},
+    {"edge_id": "edge_user_priya_account", "source_vertex_id": "user_priya", "target_vertex_id": "acct_maple_loft", "relationship_type": "OWNS_ACCOUNT", "metadata": {}},
+    {"edge_id": "edge_user_morgan_account", "source_vertex_id": "user_morgan", "target_vertex_id": "acct_cedar_studio", "relationship_type": "OWNS_ACCOUNT", "metadata": {}},
+    {"edge_id": "edge_river_router", "source_vertex_id": "acct_river_house", "target_vertex_id": "router_rx_1942", "relationship_type": "HAS_DEVICE", "metadata": {}},
+    {"edge_id": "edge_river_mesh_node", "source_vertex_id": "acct_river_house", "target_vertex_id": "mesh_rx_1942_node_b", "relationship_type": "HAS_DEVICE", "metadata": {}},
+    {"edge_id": "edge_maple_thermostat", "source_vertex_id": "acct_maple_loft", "target_vertex_id": "thermostat_th_88", "relationship_type": "HAS_DEVICE", "metadata": {}},
+    {"edge_id": "edge_cedar_camera", "source_vertex_id": "acct_cedar_studio", "target_vertex_id": "camera_cam_77", "relationship_type": "HAS_DEVICE", "metadata": {}},
+    {"edge_id": "edge_router_wifi_case", "source_vertex_id": "router_rx_1942", "target_vertex_id": "case_wifi_dropout_001", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_router_followup_case", "source_vertex_id": "router_rx_1942", "target_vertex_id": "case_connectivity_followup_002", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_mesh_roaming_case", "source_vertex_id": "mesh_rx_1942_node_b", "target_vertex_id": "case_mesh_roaming_003", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_router_guest_case", "source_vertex_id": "router_rx_1942", "target_vertex_id": "case_guest_network_004", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_thermostat_schedule_case", "source_vertex_id": "thermostat_th_88", "target_vertex_id": "case_thermostat_schedule_101", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_thermostat_wifi_case", "source_vertex_id": "thermostat_th_88", "target_vertex_id": "case_thermostat_wifi_102", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_camera_motion_case", "source_vertex_id": "camera_cam_77", "target_vertex_id": "case_camera_motion_201", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_camera_storage_case", "source_vertex_id": "camera_cam_77", "target_vertex_id": "case_camera_storage_202", "relationship_type": "HAS_CASE", "metadata": {}},
+    {"edge_id": "edge_wifi_case_router_policy", "source_vertex_id": "case_wifi_dropout_001", "target_vertex_id": "policy_router_firmware_before_escalation", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_followup_case_router_policy", "source_vertex_id": "case_connectivity_followup_002", "target_vertex_id": "policy_router_firmware_before_escalation", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_mesh_case_policy", "source_vertex_id": "case_mesh_roaming_003", "target_vertex_id": "policy_mesh_roaming_adjustment", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_guest_case_router_policy", "source_vertex_id": "case_guest_network_004", "target_vertex_id": "policy_router_firmware_before_escalation", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_thermostat_schedule_policy", "source_vertex_id": "case_thermostat_schedule_101", "target_vertex_id": "policy_thermostat_schedule_export", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_thermostat_wifi_policy", "source_vertex_id": "case_thermostat_wifi_102", "target_vertex_id": "policy_thermostat_schedule_export", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_camera_motion_policy", "source_vertex_id": "case_camera_motion_201", "target_vertex_id": "policy_camera_cloud_latency", "relationship_type": "USES_POLICY", "metadata": {}},
+    {"edge_id": "edge_camera_storage_policy", "source_vertex_id": "case_camera_storage_202", "target_vertex_id": "policy_camera_cloud_latency", "relationship_type": "USES_POLICY", "metadata": {}}
+  ],
+  "memory_records": [
+    {
+      "memory_id": "mem_case_wifi_dropout_001_summary",
+      "content": "Prior case case_wifi_dropout_001: Alex's Model X router RX-1942 caused Wi-Fi dropouts in the home office and video calls froze. Support must collect firmware version, reboot history, wired speed-test results, and room location before escalation.",
+      "user_id": "user_alex",
+      "agent_id": "support_agent",
+      "thread_id": null
+    },
+    {
+      "memory_id": "mem_case_mesh_roaming_003_summary",
+      "content": "Prior case case_mesh_roaming_003: Alex's upstairs phone stayed connected to a distant Model X mesh node, causing weak signal after walking between rooms. Band steering and roaming logs were checked.",
+      "user_id": "user_alex",
+      "agent_id": "support_agent",
+      "thread_id": null
+    },
+    {
+      "memory_id": "mem_case_guest_network_004_summary",
+      "content": "Resolved case case_guest_network_004: Alex's guest network isolation prevented visitors from printing. This was not a video-call stability issue and did not require router firmware escalation.",
+      "user_id": "user_alex",
+      "agent_id": "support_agent",
+      "thread_id": null
+    },
+    {
+      "memory_id": "mem_policy_router_escalation_summary",
+      "content": "Router support policy policy_router_firmware_before_escalation: for Model X router connectivity, packet loss, video-call instability, or Wi-Fi dropout cases, ask for firmware version before escalation.",
+      "user_id": "user_alex",
+      "agent_id": "support_agent",
+      "thread_id": null
+    },
+    {
+      "memory_id": "mem_case_thermostat_wifi_102_summary",
+      "content": "Prior case case_thermostat_wifi_102: Priya's ThermoSmart thermostat disconnected overnight because of low signal and battery history; use thermostat diagnostics rather than router escalation.",
+      "user_id": "user_priya",
+      "agent_id": "support_agent",
+      "thread_id": null
+    },
+    {
+      "memory_id": "mem_case_camera_motion_201_summary",
+      "content": "Prior case case_camera_motion_201: Morgan's SecureCam delayed motion alerts because upstream bandwidth and cloud sync latency were high; collect camera firmware and network latency.",
+      "user_id": "user_morgan",
+      "agent_id": "support_agent",
+      "thread_id": null
+    }
+  ]
+}

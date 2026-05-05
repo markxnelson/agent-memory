@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from importlib.resources import files
 from typing import Any
 
 from agent_memory_demo.schema import companion_schema_names
+
+DEFAULT_SEED_RESOURCE = "demo_seed.json"
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,15 @@ class GraphEdgeSeed:
 
 
 @dataclass(frozen=True)
+class MemoryRecordSeed:
+    memory_id: str
+    content: str
+    user_id: str
+    agent_id: str | None
+    thread_id: str | None
+
+
+@dataclass(frozen=True)
 class DemoSeedData:
     customers: tuple[CustomerSeed, ...]
     devices: tuple[DeviceSeed, ...]
@@ -67,89 +79,27 @@ class DemoSeedData:
     policies: tuple[PolicySeed, ...]
     graph_vertices: tuple[GraphVertexSeed, ...]
     graph_edges: tuple[GraphEdgeSeed, ...]
+    memory_records: tuple[MemoryRecordSeed, ...]
 
 
 def demo_seed_data() -> DemoSeedData:
-    """Return deterministic records for the field-service support scenario."""
+    """Return deterministic records loaded from the packaged JSON fixture."""
 
-    user_id = "user_alex"
-    account_id = "acct_river_house"
-    device_id = "router_rx_1942"
-    prior_case_id = "case_wifi_dropout_001"
-    followup_case_id = "case_connectivity_followup_002"
-    policy_id = "policy_router_firmware_before_escalation"
+    seed_file = files("agent_memory_demo.data").joinpath(DEFAULT_SEED_RESOURCE)
+    return demo_seed_data_from_mapping(json.loads(seed_file.read_text(encoding="utf-8")))
+
+
+def demo_seed_data_from_mapping(payload: dict[str, Any]) -> DemoSeedData:
+    """Build seed dataclasses from an external JSON-compatible mapping."""
 
     return DemoSeedData(
-        customers=(
-            CustomerSeed(
-                customer_id=account_id,
-                display_name="River House account",
-                metadata={"primary_user_id": user_id, "preferred_contact_window": "before_10_am"},
-            ),
-        ),
-        devices=(
-            DeviceSeed(
-                device_id=device_id,
-                customer_id=account_id,
-                model="Model X router",
-                serial_number="RX-1942",
-                metadata={"location": "home office", "firmware_required_before_escalation": True},
-            ),
-        ),
-        cases=(
-            CaseSeed(
-                case_id=prior_case_id,
-                customer_id=account_id,
-                device_id=device_id,
-                title="Wi-Fi dropouts in home office",
-                state={
-                    "status": "open",
-                    "symptoms": ["wifi_dropout", "home_office"],
-                    "next_action": "collect_router_firmware_version",
-                    "escalation_ready": False,
-                },
-            ),
-            CaseSeed(
-                case_id=followup_case_id,
-                customer_id=account_id,
-                device_id=device_id,
-                title="Intermittent connectivity during video calls",
-                state={
-                    "status": "triage",
-                    "symptoms": ["intermittent_connectivity", "video_call_instability"],
-                    "next_action": "compare_with_prior_wifi_dropout_case",
-                    "escalation_ready": False,
-                },
-            ),
-        ),
-        policies=(
-            PolicySeed(
-                policy_id=policy_id,
-                title="Router escalation prerequisite",
-                content=(
-                    "Before escalating Model X router connectivity issues, ask for the "
-                    "firmware version, recent reboot history, and whether dropouts occur "
-                    "near the affected room."
-                ),
-                metadata={"applies_to_model": "Model X router"},
-            ),
-        ),
-        graph_vertices=(
-            GraphVertexSeed(user_id, "user", "Alex", {"memory_scope": user_id}),
-            GraphVertexSeed(account_id, "account", "River House account", {}),
-            GraphVertexSeed(device_id, "device", "Model X router RX-1942", {}),
-            GraphVertexSeed(prior_case_id, "case", "Prior Wi-Fi dropout case", {}),
-            GraphVertexSeed(followup_case_id, "case", "Follow-up connectivity case", {}),
-            GraphVertexSeed(policy_id, "policy", "Router escalation prerequisite", {}),
-        ),
-        graph_edges=(
-            GraphEdgeSeed("edge_user_account", user_id, account_id, "OWNS_ACCOUNT", {}),
-            GraphEdgeSeed("edge_account_device", account_id, device_id, "HAS_DEVICE", {}),
-            GraphEdgeSeed("edge_device_prior_case", device_id, prior_case_id, "HAS_CASE", {}),
-            GraphEdgeSeed("edge_device_followup_case", device_id, followup_case_id, "HAS_CASE", {}),
-            GraphEdgeSeed("edge_prior_case_policy", prior_case_id, policy_id, "USES_POLICY", {}),
-            GraphEdgeSeed("edge_followup_case_policy", followup_case_id, policy_id, "USES_POLICY", {}),
-        ),
+        customers=tuple(CustomerSeed(**customer) for customer in payload["customers"]),
+        devices=tuple(DeviceSeed(**device) for device in payload["devices"]),
+        cases=tuple(CaseSeed(**support_case) for support_case in payload["cases"]),
+        policies=tuple(PolicySeed(**policy) for policy in payload["policies"]),
+        graph_vertices=tuple(GraphVertexSeed(**vertex) for vertex in payload["graph_vertices"]),
+        graph_edges=tuple(GraphEdgeSeed(**edge) for edge in payload["graph_edges"]),
+        memory_records=tuple(MemoryRecordSeed(**record) for record in payload["memory_records"]),
     )
 
 
@@ -245,6 +195,24 @@ def seed_companion_data(connection: Any, prefix: str, seed: DemoSeedData | None 
     commit = getattr(connection, "commit", None)
     if callable(commit):
         commit()
+
+
+def seed_memory_records(memory: Any, seed: DemoSeedData | None = None) -> tuple[str, ...]:
+    """Insert deterministic explicit memories used by similarity demos."""
+
+    data = seed or demo_seed_data()
+    memory_ids: list[str] = []
+    for record in data.memory_records:
+        memory_ids.append(
+            memory.add_memory(
+                record.content,
+                user_id=record.user_id,
+                agent_id=record.agent_id,
+                thread_id=record.thread_id,
+                memory_id=record.memory_id,
+            )
+        )
+    return tuple(memory_ids)
 
 
 def _json(value: dict[str, Any]) -> str:

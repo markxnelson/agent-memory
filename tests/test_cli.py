@@ -77,21 +77,68 @@ class CliTest(unittest.TestCase):
         config = _config()
         connection = FakeConnection()
 
-        with _patch_common(config, connection), patch(
-            "agent_memory_demo.cli.create_memory_client",
-            return_value=object(),
-        ), patch("agent_memory_demo.cli.create_openai_client", return_value=object()), patch(
-            "agent_memory_demo.cli.run_interactive_session"
-        ) as session, patch("agent_memory_demo.cli.reset_companion_schema") as reset, patch(
-            "agent_memory_demo.cli.seed_companion_data"
-        ) as seed:
+        with (
+            _patch_common(config, connection),
+            patch("agent_memory_demo.cli.create_memory_client", return_value=object()),
+            patch("agent_memory_demo.cli.create_openai_client", return_value=object()),
+            patch("agent_memory_demo.cli.run_interactive_session") as session,
+            patch("agent_memory_demo.cli.reset_companion_schema") as reset,
+            patch("agent_memory_demo.cli.seed_companion_data") as seed,
+            patch(
+                "agent_memory_demo.cli.seed_memory_records",
+                return_value=("mem-1",),
+            ) as seed_memory,
+        ):
             result = runner.invoke(app, ["interactive"])
 
         self.assertEqual(result.exit_code, 0)
         self.assertIn("Seeded companion", result.output)
+        self.assertIn("Seeded 1 explicit case and policy memories", result.output)
         reset.assert_called_once_with(connection, "OAM_DEMO_APP_")
         seed.assert_called_once_with(connection, "OAM_DEMO_APP_")
+        seed_memory.assert_called_once()
         session.assert_called_once()
+
+    def test_verify_memory_command_prints_graph_and_similarity_evidence(self) -> None:
+        runner = CliRunner()
+        config = _config()
+        connection = FakeConnection()
+
+        with _patch_common(config, connection), patch(
+            "agent_memory_demo.cli.create_memory_client",
+            return_value=object(),
+        ), patch("agent_memory_demo.cli.reset_companion_schema"), patch(
+            "agent_memory_demo.cli.seed_companion_data"
+        ), patch("agent_memory_demo.cli.seed_memory_records", return_value=("mem-1",)), patch(
+            "agent_memory_demo.cli.explain_relationships",
+            return_value={
+                "paths": [
+                    {
+                        "user_id": "user_alex",
+                        "account_id": "acct_river_house",
+                        "device_id": "router_rx_1942",
+                        "case_id": "case_wifi_dropout_001",
+                        "policy_id": "policy_router_firmware_before_escalation",
+                    }
+                ]
+            },
+        ), patch(
+            "agent_memory_demo.cli.find_related_case",
+            return_value={
+                "results": [
+                    {
+                        "record_type": "memory",
+                        "content": "Prior case case_wifi_dropout_001 matched by vector search.",
+                    }
+                ]
+            },
+        ):
+            result = runner.invoke(app, ["verify-memory"])
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("Graph relationship paths", result.output)
+        self.assertIn("Vector-backed similarity search results", result.output)
+        self.assertIn("Acceptance: PASS", result.output)
 
 
 def _patch_common(config: DemoConfig, connection: FakeConnection):

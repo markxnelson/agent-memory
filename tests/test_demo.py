@@ -35,6 +35,7 @@ class FakeMemory:
     def __init__(self) -> None:
         self.threads: dict[str, FakeThread] = {}
         self.agent_profiles: list[tuple[str, str]] = []
+        self.memories: list[dict[str, Any]] = []
 
     def create_thread(self, thread_id: str, **kwargs: Any) -> FakeThread:
         thread = FakeThread(thread_id)
@@ -55,6 +56,10 @@ class FakeMemory:
     def add_agent(self, agent_id: str, information: str) -> str:
         self.agent_profiles.append((agent_id, information))
         return agent_id
+
+    def add_memory(self, content: str, **kwargs: Any) -> str:
+        self.memories.append({"content": content, **kwargs})
+        return kwargs.get("memory_id") or "generated-memory-id"
 
 
 class ScriptedDemoTest(unittest.TestCase):
@@ -94,7 +99,15 @@ class ScriptedDemoTest(unittest.TestCase):
             "mem_alex_router_preference",
         )
         self.assertEqual(memory.agent_profiles[0][0], "support_agent")
+        self.assertTrue(
+            any(
+                call["memory_id"] == "mem_case_wifi_dropout_001_summary"
+                for call in memory.memories
+            )
+        )
         self.assertIn("Checking for auto-extracted memories", transcript.render())
+        self.assertIn("Similarity search results for the follow-up case", transcript.render())
+        self.assertIn("Graph relationship paths for user_alex", transcript.render())
         self.assertEqual(transcript.final_answer, "Ask for firmware before escalation.")
 
 

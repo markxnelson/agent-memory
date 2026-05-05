@@ -63,6 +63,14 @@ Starts a fresh Oracle container, seeds deterministic demo data, and prints row
 counts, JSON case state, and graph relationship paths.
 
 ```bash
+uv run agent-memory-demo verify-memory
+```
+
+Starts a fresh Oracle container, seeds companion data plus explicit Agent Memory
+case summaries, then verifies both Oracle SQL Property Graph traversal and
+vector-backed similar-case retrieval.
+
+```bash
 uv run agent-memory-demo reset-db
 ```
 
@@ -98,6 +106,20 @@ The scripted demo intentionally makes memory behavior visible:
   JSON state, and inspect database tables.
 - The inspection report shows managed Agent Memory tables and app-owned
   companion tables, including JSON case state and graph vertex/edge tables.
+- `verify-memory` prints explicit graph paths and vector-backed similarity
+  search results, including the expected prior router case
+  `case_wifi_dropout_001`.
+
+## Seed Data
+
+The demo seed data lives in
+`src/agent_memory_demo/data/demo_seed.json`. It includes multiple users,
+accounts, devices, support cases, policies, graph vertices/edges, and explicit
+Agent Memory records used for vector similarity checks.
+
+The default scenario still centers on Alex and the River House account, but the
+fixture includes additional thermostat and camera cases so scoped retrieval can
+distinguish similar router cases from unrelated customer histories.
 
 ## Inspect The Database Yourself
 

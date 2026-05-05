@@ -8,6 +8,7 @@ from typing import Any
 from agent_memory_demo.tools import (
     ToolContext,
     explain_relationships,
+    find_related_case,
     get_context,
     inspect_memory_tables,
     save_memory,
@@ -100,6 +101,22 @@ class ToolHandlersTest(unittest.TestCase):
 
         self.assertEqual(response["memory_id"], "mem-explicit")
         self.assertEqual(context.memory.add_memory_calls[0]["user_id"], "user_alex")
+
+    def test_find_related_case_preserves_agent_scope(self) -> None:
+        context = _context()
+
+        find_related_case(
+            context,
+            case_id_or_query="video calls freeze",
+            user_id="user_alex",
+            agent_id="support_agent",
+        )
+
+        search_call = context.memory.search_calls[0]
+        self.assertEqual(search_call["record_types"], ["memory", "fact", "preference"])
+        scope = search_call["scope"]
+        agent_id = scope["agent_id"] if isinstance(scope, dict) else getattr(scope, "agent_id")
+        self.assertEqual(agent_id, "support_agent")
 
     def test_get_context_returns_context_card_content(self) -> None:
         response = get_context(_context(), thread_id="thread-1")

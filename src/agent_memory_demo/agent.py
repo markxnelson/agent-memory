@@ -220,6 +220,7 @@ OPENAI_TOOL_SCHEMAS = [
             "properties": {
                 "case_id_or_query": {"type": "string"},
                 "user_id": {"type": "string"},
+                "agent_id": {"type": ["string", "null"]},
                 "max_results": {"type": "integer", "minimum": 1, "maximum": 10},
             },
             "required": ["case_id_or_query", "user_id"],
