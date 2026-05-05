@@ -5,7 +5,7 @@ import unittest
 from typing import Any
 
 from agent_memory_demo.config import DemoConfig
-from agent_memory_demo.demo import THREAD_1_ID, THREAD_2_ID, run_scripted_demo
+from agent_memory_demo.demo import THREAD_1_ID, THREAD_2_ID, run_interactive_session, run_scripted_demo
 from tests.fakes import FakeConnection, FakeCursor
 from tests.test_tools import FakeRecord, FakeSearchResult
 
@@ -90,6 +90,47 @@ class ScriptedDemoTest(unittest.TestCase):
         self.assertEqual(memory.agent_profiles[0][0], "support_agent")
         self.assertIn("Checking for auto-extracted memories", transcript.render())
         self.assertEqual(transcript.final_answer, "Ask for firmware before escalation.")
+
+
+class InteractiveSessionTest(unittest.TestCase):
+    def test_run_interactive_session_exits_on_quit(self) -> None:
+        outputs: list[str] = []
+        prompts = iter(["quit"])
+
+        run_interactive_session(
+            config=_config(),
+            connection=FakeConnection(),
+            memory=FakeMemory(),
+            openai_client=object(),
+            prompt_reader=lambda prompt: next(prompts),
+            output_writer=outputs.append,
+            agent_turn_runner=lambda **kwargs: "unused",
+        )
+
+        self.assertIn("Interactive Oracle AI Agent Memory demo. Type 'quit' to exit.", outputs)
+        self.assertIn("Goodbye.", outputs)
+
+    def test_run_interactive_session_runs_agent_for_message(self) -> None:
+        outputs: list[str] = []
+        prompts = iter(["help with router", "quit"])
+        seen_messages: list[str] = []
+
+        def runner(**kwargs):
+            seen_messages.append(kwargs["user_message"])
+            return "Ask for firmware."
+
+        run_interactive_session(
+            config=_config(),
+            connection=FakeConnection(),
+            memory=FakeMemory(),
+            openai_client=object(),
+            prompt_reader=lambda prompt: next(prompts),
+            output_writer=outputs.append,
+            agent_turn_runner=runner,
+        )
+
+        self.assertEqual(seen_messages, ["help with router"])
+        self.assertIn("assistant> Ask for firmware.", outputs)
 
 
 def _config() -> DemoConfig:

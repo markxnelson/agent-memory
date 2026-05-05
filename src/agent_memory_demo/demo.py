@@ -37,6 +37,8 @@ class DemoTranscript:
 
 
 AgentTurnRunner = Callable[..., str]
+PromptReader = Callable[[str], str]
+OutputWriter = Callable[[str], None]
 
 
 def run_scripted_demo(
@@ -142,6 +144,42 @@ def run_scripted_demo(
     lines.extend(["", report.render()])
 
     return DemoTranscript(lines=tuple(lines), final_answer=final_answer)
+
+
+def run_interactive_session(
+    *,
+    config: DemoConfig,
+    connection: Any,
+    memory: Any,
+    openai_client: Any,
+    prompt_reader: PromptReader,
+    output_writer: OutputWriter,
+    agent_turn_runner: AgentTurnRunner = run_agent_turn,
+) -> None:
+    """Run a simple interactive assistant loop."""
+
+    tool_context = ToolContext(
+        memory=memory,
+        connection=connection,
+        memory_prefix=config.oracle_memory_table_prefix,
+        app_prefix=config.oracle_app_table_prefix,
+    )
+    output_writer("Interactive Oracle AI Agent Memory demo. Type 'quit' to exit.")
+
+    while True:
+        user_message = prompt_reader("you> ").strip()
+        if not user_message or user_message.lower() in {"q", "quit", "exit"}:
+            output_writer("Goodbye.")
+            return
+
+        final_answer = agent_turn_runner(
+            client=openai_client,
+            config=config,
+            tool_context=tool_context,
+            user_message=user_message,
+            instructions=DEMO_INSTRUCTIONS,
+        )
+        output_writer(f"assistant> {final_answer}")
 
 
 def _memory_lines(title: str, payload: dict[str, Any]) -> list[str]:

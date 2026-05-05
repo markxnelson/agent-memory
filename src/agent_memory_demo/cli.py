@@ -8,7 +8,7 @@ from agent_memory_demo import __version__
 from agent_memory_demo.agent import create_openai_client
 from agent_memory_demo.config import ConfigError, load_config
 from agent_memory_demo.container import DemoDatabaseError, create_connection_pool, start_demo_database
-from agent_memory_demo.demo import run_scripted_demo
+from agent_memory_demo.demo import run_interactive_session, run_scripted_demo
 from agent_memory_demo.inspect import build_inspection_report
 from agent_memory_demo.memory import MemorySetupError, create_memory_client
 from agent_memory_demo.schema import reset_companion_schema
@@ -54,8 +54,11 @@ def run() -> None:
 def interactive() -> None:
     """Start an interactive memory-enabled assistant session."""
 
-    _load_config_or_exit()
-    typer.echo("Interactive mode will be implemented after the scripted demo path.")
+    config = _load_config_or_exit()
+    _with_database_connection_or_exit(
+        config,
+        lambda connection: _interactive_command(config, connection),
+    )
 
 
 @app.command("inspect-db")
@@ -104,6 +107,19 @@ def _run_scripted_demo_command(config, connection) -> None:
         openai_client=client,
     )
     typer.echo(transcript.render())
+
+
+def _interactive_command(config, connection) -> None:
+    memory = create_memory_client(connection, config)
+    client = create_openai_client()
+    run_interactive_session(
+        config=config,
+        connection=connection,
+        memory=memory,
+        openai_client=client,
+        prompt_reader=typer.prompt,
+        output_writer=typer.echo,
+    )
 
 
 def _inspect_db_command(config, connection) -> None:

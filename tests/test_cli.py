@@ -72,6 +72,22 @@ class CliTest(unittest.TestCase):
         self.assertIn("destructive", result.output)
         reset.assert_called_once_with(connection, "OAM_DEMO_APP_")
 
+    def test_interactive_command_invokes_interactive_session(self) -> None:
+        runner = CliRunner()
+        config = _config()
+        connection = FakeConnection()
+
+        with _patch_common(config, connection), patch(
+            "agent_memory_demo.cli.create_memory_client",
+            return_value=object(),
+        ), patch("agent_memory_demo.cli.create_openai_client", return_value=object()), patch(
+            "agent_memory_demo.cli.run_interactive_session"
+        ) as session:
+            result = runner.invoke(app, ["interactive"])
+
+        self.assertEqual(result.exit_code, 0)
+        session.assert_called_once()
+
 
 def _patch_common(config: DemoConfig, connection: FakeConnection):
     return patch.multiple(
