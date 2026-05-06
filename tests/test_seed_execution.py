@@ -27,7 +27,10 @@ class SeedCompanionDataTest(unittest.TestCase):
 
         customer_metadata = connection.cursor_obj.many[0].rows[0][2]
         self.assertEqual(json.loads(customer_metadata)["primary_user_id"], "user_alex")
-        self.assertEqual(customer_metadata, json.dumps(json.loads(customer_metadata), sort_keys=True, separators=(",", ":")))
+        self.assertEqual(
+            customer_metadata,
+            json.dumps(json.loads(customer_metadata), sort_keys=True, separators=(",", ":")),
+        )
 
 
 if __name__ == "__main__":

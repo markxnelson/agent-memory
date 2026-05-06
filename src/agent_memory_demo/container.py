@@ -101,7 +101,9 @@ def _default_container_factory(image: str) -> Any:
     try:
         from testcontainers.oracle import OracleDbContainer
     except ImportError as exc:
-        raise DemoDatabaseError("Missing dependency 'testcontainers[oracle]'. Run `uv sync` first.") from exc
+        raise DemoDatabaseError(
+            "Missing dependency 'testcontainers[oracle]'. Run `uv sync` first."
+        ) from exc
 
     return OracleDbContainer(
         image,
@@ -116,7 +118,9 @@ def _build_container(factory: OracleContainerFactory, image: str) -> Any:
     except DemoDatabaseError:
         raise
     except Exception as exc:
-        raise DemoDatabaseError(f"Unable to configure Oracle container image {image!r}: {exc}") from exc
+        raise DemoDatabaseError(
+            f"Unable to configure Oracle container image {image!r}: {exc}"
+        ) from exc
 
 
 def _connection_settings_from_container(container: Any) -> OracleConnectionSettings:

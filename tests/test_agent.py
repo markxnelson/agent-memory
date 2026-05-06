@@ -15,8 +15,8 @@ from agent_memory_demo.agent import (
 )
 from agent_memory_demo.config import DemoConfig
 from agent_memory_demo.tools import ToolContext
-from tests.test_tools import FakeMemory
 from tests.fakes import FakeConnection
+from tests.test_tools import FakeMemory
 
 
 @dataclass
@@ -92,7 +92,11 @@ class AgentLoopTest(unittest.TestCase):
                         }
                     ],
                 ),
-                FakeResponse(id="resp-2", output=[], output_text="Use the remembered router details."),
+                FakeResponse(
+                    id="resp-2",
+                    output=[],
+                    output_text="Use the remembered router details.",
+                ),
             ]
         )
 

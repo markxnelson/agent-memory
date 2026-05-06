@@ -22,7 +22,7 @@ class FakeContainer:
         self.entered = False
         self.exited = False
 
-    def __enter__(self) -> "FakeContainer":
+    def __enter__(self) -> FakeContainer:
         self.entered = True
         return self
 
@@ -76,7 +76,7 @@ class ContainerLifecycleTest(unittest.TestCase):
 
     def test_start_errors_include_image_and_guidance(self) -> None:
         class BrokenContainer:
-            def __enter__(self) -> "BrokenContainer":
+            def __enter__(self) -> BrokenContainer:
                 raise RuntimeError("docker unavailable")
 
             def __exit__(self, *args: object) -> None:
@@ -93,12 +93,17 @@ class ContainerLifecycleTest(unittest.TestCase):
 
     def test_body_errors_are_not_wrapped_as_startup_errors(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "demo failed"):
-            with start_demo_database(_config(), container_factory=lambda image: FakeContainer(image)):
+            with start_demo_database(
+                _config(),
+                container_factory=lambda image: FakeContainer(image),
+            ):
                 raise RuntimeError("demo failed")
 
     def test_create_connection_pool_uses_oracledb_create_pool(self) -> None:
         calls: list[dict[str, object]] = []
-        fake_oracledb = types.SimpleNamespace(create_pool=lambda **kwargs: calls.append(kwargs) or "pool")
+        fake_oracledb = types.SimpleNamespace(
+            create_pool=lambda **kwargs: calls.append(kwargs) or "pool"
+        )
 
         with patch.dict(sys.modules, {"oracledb": fake_oracledb}):
             pool = create_connection_pool(

@@ -53,7 +53,9 @@ def load_memory_factories() -> MemoryFactories:
         from oracleagentmemory.core.embedders.embedder import Embedder
         from oracleagentmemory.core.llms.llm import Llm
     except ImportError as exc:
-        raise MemorySetupError("Missing dependency 'oracleagentmemory'. Run `uv sync` first.") from exc
+        raise MemorySetupError(
+            "Missing dependency 'oracleagentmemory'. Run `uv sync` first."
+        ) from exc
 
     return MemoryFactories(
         memory_cls=OracleAgentMemory,

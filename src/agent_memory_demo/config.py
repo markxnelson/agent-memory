@@ -6,7 +6,6 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-
 DEFAULT_OPENAI_MODEL = "gpt-5-mini"
 DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
 DEFAULT_ORACLE_FREE_IMAGE = "gvenzl/oracle-free:23.26.1-slim-faststart"

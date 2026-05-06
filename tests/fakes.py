@@ -19,7 +19,7 @@ class FakeCursor:
     current_result: list[tuple[Any, ...]] = field(default_factory=list)
     execute_kwargs: list[dict[str, Any]] = field(default_factory=list)
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         return self
 
     def __exit__(self, *args: object) -> None:

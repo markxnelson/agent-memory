@@ -131,7 +131,9 @@ def extract_tool_calls(response: Any) -> list[ToolCall]:
             ToolCall(
                 call_id=_get(item, "call_id") or _get(item, "id"),
                 name=name,
-                arguments=json.loads(arguments_raw) if isinstance(arguments_raw, str) else arguments_raw,
+                arguments=(
+                    json.loads(arguments_raw) if isinstance(arguments_raw, str) else arguments_raw
+                ),
             )
         )
     return calls

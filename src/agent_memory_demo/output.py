@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
 RESET = "\033[0m"
 COLORS = {
     "title": "\033[1;37m",

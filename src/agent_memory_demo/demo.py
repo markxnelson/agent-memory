@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
-import json
 from typing import Any
 
 from agent_memory_demo.agent import ToolCall, run_agent_turn
@@ -19,7 +19,6 @@ from agent_memory_demo.tools import (
     find_related_case,
     search_memory,
 )
-
 
 USER_ID = "user_alex"
 AGENT_ID = "support_agent"
