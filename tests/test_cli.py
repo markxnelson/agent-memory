@@ -55,6 +55,8 @@ class CliTest(unittest.TestCase):
             result = runner.invoke(app, ["run"])
 
         self.assertEqual(result.exit_code, 0)
+        self.assertIn("Starting Oracle demo database container", result.output)
+        self.assertIn("oracle:test", result.output)
         self.assertIn("Started Oracle demo database", result.output)
         demo.assert_called_once()
         self.assertIn("event_writer", demo.call_args.kwargs)

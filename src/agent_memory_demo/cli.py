@@ -110,6 +110,10 @@ def _load_config_or_exit(*, require_openai_key: bool = True):
 
 def _with_database_connection_or_exit(config, callback) -> None:
     try:
+        _write_event(
+            "progress",
+            f"Starting Oracle demo database container ({config.oracle_free_image})...",
+        )
         with start_demo_database(config) as database:
             _write_event("db", f"Started Oracle demo database at {database.settings.dsn}")
             pool = create_connection_pool(database.settings)
