@@ -115,7 +115,7 @@ class ToolHandlersTest(unittest.TestCase):
         search_call = context.memory.search_calls[0]
         self.assertEqual(search_call["record_types"], ["memory", "fact", "preference"])
         scope = search_call["scope"]
-        agent_id = scope["agent_id"] if isinstance(scope, dict) else getattr(scope, "agent_id")
+        agent_id = scope["agent_id"] if isinstance(scope, dict) else scope.agent_id
         self.assertEqual(agent_id, "support_agent")
 
     def test_get_context_returns_context_card_content(self) -> None:
@@ -127,7 +127,16 @@ class ToolHandlersTest(unittest.TestCase):
         connection = FakeConnection(
             cursor_obj=FakeCursor(
                 results_by_keyword={
-                    "SELECT state_json": [(json.dumps({"status": "open", "next_action": "old"}),)]
+                    "JSON_SERIALIZE": [
+                        (
+                            json.dumps(
+                                {
+                                    "status": "open",
+                                    "next_action": "collect_router_firmware_version",
+                                }
+                            ),
+                        )
+                    ]
                 }
             )
         )
@@ -141,6 +150,11 @@ class ToolHandlersTest(unittest.TestCase):
 
         self.assertEqual(response["state"]["status"], "open")
         self.assertEqual(response["state"]["next_action"], "collect_router_firmware_version")
+        self.assertIn("JSON_MERGEPATCH", connection.cursor_obj.statements[0])
+        self.assertEqual(
+            json.loads(connection.cursor_obj.execute_kwargs[0]["state_patch"]),
+            {"next_action": "collect_router_firmware_version"},
+        )
         self.assertEqual(connection.commits, 1)
 
     def test_explain_relationships_returns_graph_paths(self) -> None:

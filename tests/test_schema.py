@@ -27,9 +27,14 @@ class CompanionSchemaTest(unittest.TestCase):
         combined = "\n".join(statements)
 
         self.assertIn("CREATE TABLE OAM_DEMO_APP_CUSTOMER", combined)
+        self.assertIn("metadata_json JSON", combined)
+        self.assertIn("state_json JSON", combined)
         self.assertIn("CREATE TABLE OAM_DEMO_APP_GRAPH_VERTEX", combined)
         self.assertIn("CREATE TABLE OAM_DEMO_APP_GRAPH_EDGE", combined)
+        self.assertIn("CREATE INDEX OAM_DEMO_APP_GRAPH_EDGE_SRC_REL_IX", combined)
+        self.assertIn("CREATE INDEX OAM_DEMO_APP_GRAPH_EDGE_TGT_REL_IX", combined)
         self.assertIn("CREATE PROPERTY GRAPH OAM_DEMO_APP_PROPERTY_GRAPH", combined)
+        self.assertIn("OPTIONS (ENFORCED MODE)", combined)
 
     def test_relationship_traversal_uses_graph_table(self) -> None:
         sql = relationship_traversal_sql("OAM_DEMO_APP_")

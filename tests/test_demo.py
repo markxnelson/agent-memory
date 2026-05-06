@@ -111,7 +111,9 @@ class ScriptedDemoTest(unittest.TestCase):
                             "policy_router_firmware_before_escalation",
                         )
                     ],
-                    "SELECT state_json": [(json.dumps({"status": "open"}),)],
+                    "FROM OAM_DEMO_APP_CASE": [
+                        ("case_wifi_dropout_001", "Wi-Fi dropouts", json.dumps({"status": "open"}))
+                    ],
                 },
             )
         )

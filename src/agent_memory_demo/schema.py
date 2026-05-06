@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-
 _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,127}$")
 
 
@@ -27,6 +26,8 @@ class CompanionSchemaNames:
     policy: str
     graph_vertex: str
     graph_edge: str
+    graph_edge_source_idx: str
+    graph_edge_target_idx: str
     property_graph: str
 
 
@@ -41,6 +42,8 @@ def companion_schema_names(prefix: str) -> CompanionSchemaNames:
         policy=_resolve_name(prefix, "POLICY"),
         graph_vertex=_resolve_name(prefix, "GRAPH_VERTEX"),
         graph_edge=_resolve_name(prefix, "GRAPH_EDGE"),
+        graph_edge_source_idx=_resolve_name(prefix, "GRAPH_EDGE_SRC_REL_IX"),
+        graph_edge_target_idx=_resolve_name(prefix, "GRAPH_EDGE_TGT_REL_IX"),
         property_graph=_resolve_name(prefix, "PROPERTY_GRAPH"),
     )
 
@@ -54,7 +57,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
         CREATE TABLE {names.customer} (
           customer_id VARCHAR2(128) PRIMARY KEY,
           display_name VARCHAR2(256) NOT NULL,
-          metadata_json CLOB CHECK (metadata_json IS JSON)
+          metadata_json JSON
         )
         """,
         f"""
@@ -63,7 +66,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           customer_id VARCHAR2(128) NOT NULL,
           model VARCHAR2(128) NOT NULL,
           serial_number VARCHAR2(128) NOT NULL,
-          metadata_json CLOB CHECK (metadata_json IS JSON),
+          metadata_json JSON,
           CONSTRAINT {names.device}_CUSTOMER_FK FOREIGN KEY (customer_id)
             REFERENCES {names.customer}(customer_id)
         )
@@ -74,7 +77,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           customer_id VARCHAR2(128) NOT NULL,
           device_id VARCHAR2(128),
           title VARCHAR2(512) NOT NULL,
-          state_json CLOB CHECK (state_json IS JSON),
+          state_json JSON,
           CONSTRAINT {names.support_case}_CUSTOMER_FK FOREIGN KEY (customer_id)
             REFERENCES {names.customer}(customer_id),
           CONSTRAINT {names.support_case}_DEVICE_FK FOREIGN KEY (device_id)
@@ -86,7 +89,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           policy_id VARCHAR2(128) PRIMARY KEY,
           title VARCHAR2(512) NOT NULL,
           content CLOB NOT NULL,
-          metadata_json CLOB CHECK (metadata_json IS JSON)
+          metadata_json JSON
         )
         """,
         f"""
@@ -94,7 +97,7 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           vertex_id VARCHAR2(128) PRIMARY KEY,
           vertex_type VARCHAR2(64) NOT NULL,
           label VARCHAR2(512) NOT NULL,
-          metadata_json CLOB CHECK (metadata_json IS JSON)
+          metadata_json JSON
         )
         """,
         f"""
@@ -103,12 +106,20 @@ def create_companion_schema_sql(prefix: str) -> list[str]:
           source_vertex_id VARCHAR2(128) NOT NULL,
           target_vertex_id VARCHAR2(128) NOT NULL,
           relationship_type VARCHAR2(64) NOT NULL,
-          metadata_json CLOB CHECK (metadata_json IS JSON),
+          metadata_json JSON,
           CONSTRAINT {names.graph_edge}_SOURCE_FK FOREIGN KEY (source_vertex_id)
             REFERENCES {names.graph_vertex}(vertex_id),
           CONSTRAINT {names.graph_edge}_TARGET_FK FOREIGN KEY (target_vertex_id)
             REFERENCES {names.graph_vertex}(vertex_id)
         )
+        """,
+        f"""
+        CREATE INDEX {names.graph_edge_source_idx}
+          ON {names.graph_edge} (source_vertex_id, relationship_type)
+        """,
+        f"""
+        CREATE INDEX {names.graph_edge_target_idx}
+          ON {names.graph_edge} (target_vertex_id, relationship_type)
         """,
         create_property_graph_sql(prefix),
     ]
@@ -168,6 +179,7 @@ def create_property_graph_sql(prefix: str) -> str:
           LABEL relationship
           PROPERTIES (edge_id, relationship_type, metadata_json)
       )
+      OPTIONS (ENFORCED MODE)
     """
 
 

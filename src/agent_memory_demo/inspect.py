@@ -6,9 +6,11 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from agent_memory_demo.schema import companion_schema_names, relationship_traversal_sql
-from agent_memory_demo.schema import IGNORABLE_DROP_ERROR_CODES
-
+from agent_memory_demo.schema import (
+    IGNORABLE_DROP_ERROR_CODES,
+    companion_schema_names,
+    relationship_traversal_sql,
+)
 
 MANAGED_TABLE_BASE_NAMES = (
     "THREAD",
@@ -89,7 +91,9 @@ def build_inspection_report(
 
 def _inspection_table_names(memory_prefix: str, app_prefix: str) -> tuple[str, ...]:
     names = companion_schema_names(app_prefix)
-    managed_names = tuple(f"{memory_prefix}{base_name}".upper() for base_name in MANAGED_TABLE_BASE_NAMES)
+    managed_names = tuple(
+        f"{memory_prefix}{base_name}".upper() for base_name in MANAGED_TABLE_BASE_NAMES
+    )
     return (
         *managed_names,
         names.customer,
@@ -129,7 +133,7 @@ def _case_states(connection: Any, app_prefix: str) -> list[CaseState]:
     with connection.cursor() as cursor:
         cursor.execute(
             f"""
-            SELECT case_id, title, state_json
+            SELECT case_id, title, JSON_SERIALIZE(state_json RETURNING CLOB)
             FROM {names.support_case}
             ORDER BY case_id
             """

@@ -7,9 +7,11 @@ OpenAI SDK and a local Oracle Database Free container.
 The demo shows how agent memory can combine several Oracle Database capabilities:
 
 - **Facts:** durable memories plus relational customer/device/case records.
-- **Relationships:** Oracle SQL Property Graph / `GRAPH_TABLE` paths.
+- **Relationships:** Oracle SQL Property Graph / `GRAPH_TABLE` paths over
+  constrained tables with enforced graph metadata.
 - **Context:** threads, messages, summaries, and context cards.
-- **State:** JSON support-case state.
+- **State:** native Oracle `JSON` support-case state updated with
+  `JSON_MERGEPATCH`.
 - **Similarity:** Oracle vector search through Agent Memory record chunks.
 - **Scoped access:** user, agent, and thread memory boundaries.
 
@@ -203,6 +205,11 @@ FROM user_tab_columns
 WHERE table_name LIKE 'OAM_DEMO%'
 ORDER BY table_name, column_id;
 
+SELECT index_name, table_name, column_name
+FROM user_ind_columns
+WHERE index_name LIKE 'OAM_DEMO_APP_GRAPH_EDGE%'
+ORDER BY index_name, column_position;
+
 SELECT case_id,
        title,
        json_value(state_json, '$.status') AS status,
@@ -218,6 +225,10 @@ ORDER BY vertex_type, vertex_id;
 SELECT source_vertex_id, relationship_type, target_vertex_id
 FROM OAM_DEMO_APP_GRAPH_EDGE
 ORDER BY edge_id;
+
+SELECT object_name, object_type
+FROM user_objects
+WHERE object_name = 'OAM_DEMO_APP_PROPERTY_GRAPH';
 
 SELECT *
 FROM OAM_DEMO_MEMORY

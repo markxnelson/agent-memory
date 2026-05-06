@@ -95,15 +95,18 @@ def update_case_state(
     """Merge a JSON state patch into an app-owned support case."""
 
     names = companion_schema_names(context.app_prefix)
-    existing_state = _fetch_case_state(context.connection, names.support_case, case_id)
-    updated_state = {**existing_state, **state_patch}
     with context.connection.cursor() as cursor:
         cursor.execute(
-            f"UPDATE {names.support_case} SET state_json = :state_json WHERE case_id = :case_id",
-            state_json=_json(updated_state),
+            f"""
+            UPDATE {names.support_case}
+            SET state_json = JSON_MERGEPATCH(state_json, :state_patch)
+            WHERE case_id = :case_id
+            """,
+            state_patch=_json(state_patch),
             case_id=case_id,
         )
     _commit(context.connection)
+    updated_state = _fetch_case_state(context.connection, names.support_case, case_id)
     return {"case_id": case_id, "state": updated_state}
 
 
@@ -229,15 +232,23 @@ def _serialize_search_result(result: Any) -> dict[str, Any]:
 def _fetch_case_state(connection: Any, table_name: str, case_id: str) -> dict[str, Any]:
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT state_json FROM {table_name} WHERE case_id = :case_id",
+            f"""
+            SELECT JSON_SERIALIZE(state_json RETURNING CLOB)
+            FROM {table_name}
+            WHERE case_id = :case_id
+            """,
             case_id=case_id,
         )
         row = cursor.fetchone()
     if not row or not row[0]:
         return {}
-    if isinstance(row[0], dict):
-        return row[0]
-    return json.loads(row[0])
+    value = row[0]
+    if isinstance(value, dict):
+        return value
+    if hasattr(value, "read"):
+        value = value.read()
+    parsed = json.loads(str(value))
+    return parsed if isinstance(parsed, dict) else {}
 
 
 def _json(value: dict[str, Any]) -> str:
