@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from agent_memory_demo.inspect import build_inspection_report
+from agent_memory_demo.inspect import build_inspection_report, build_vector_storage_evidence
 from tests.fakes import FakeConnection, FakeCursor
 
 
@@ -78,6 +78,24 @@ class InspectionReportTest(unittest.TestCase):
 
         self.assertEqual(report.table_counts[0].table_name, "OAM_DEMO_THREAD")
         self.assertEqual(report.table_counts[0].row_count, 0)
+
+    def test_build_vector_storage_evidence_reports_vector_metadata(self) -> None:
+        connection = FakeConnection(
+            cursor_obj=FakeCursor(
+                results_by_keyword={
+                    "COUNT(*)": [(6,)],
+                    "user_tab_columns": [("EMBEDDING",)],
+                    "user_indexes": [("OAM_DEMO_RECORD_CHUNKS_EMBEDDING_VEC_I",)],
+                }
+            )
+        )
+
+        evidence = build_vector_storage_evidence(connection, memory_prefix="OAM_DEMO_")
+
+        self.assertEqual(evidence.table_name, "OAM_DEMO_RECORD_CHUNKS")
+        self.assertEqual(evidence.row_count, 6)
+        self.assertEqual(evidence.vector_columns, ("EMBEDDING",))
+        self.assertEqual(evidence.vector_indexes, ("OAM_DEMO_RECORD_CHUNKS_EMBEDDING_VEC_I",))
 
 
 if __name__ == "__main__":

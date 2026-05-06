@@ -86,7 +86,9 @@ uv run agent-memory-demo verify-memory
 
 Starts a fresh Oracle container, seeds companion data plus explicit Agent Memory
 case summaries, then verifies both Oracle SQL Property Graph traversal and
-vector-backed similar-case retrieval.
+vector-backed similar-case retrieval. It also prints Oracle metadata evidence
+for the managed `OAM_DEMO_RECORD_CHUNKS` table, including row count, `VECTOR`
+columns, and vector indexes.
 
 ```bash
 uv run agent-memory-demo reset-db
@@ -131,9 +133,9 @@ The scripted demo intentionally makes memory behavior visible:
   call with its JSON arguments and a compact Oracle result summary.
 - The inspection report shows managed Agent Memory tables and app-owned
   companion tables, including JSON case state and graph vertex/edge tables.
-- `verify-memory` prints explicit graph paths and vector-backed similarity
-  search results, including the expected prior router case
-  `case_wifi_dropout_001`.
+- `verify-memory` prints explicit graph paths, Agent Memory vector chunk storage
+  metadata, and vector-backed similarity search results, including the expected
+  prior router case `case_wifi_dropout_001`.
 
 ## Seed Data
 
@@ -237,6 +239,16 @@ FETCH FIRST 5 ROWS ONLY;
 SELECT *
 FROM OAM_DEMO_RECORD_CHUNKS
 FETCH FIRST 5 ROWS ONLY;
+
+SELECT column_name, data_type
+FROM user_tab_columns
+WHERE table_name = 'OAM_DEMO_RECORD_CHUNKS'
+  AND data_type = 'VECTOR';
+
+SELECT index_name, index_type
+FROM user_indexes
+WHERE table_name = 'OAM_DEMO_RECORD_CHUNKS'
+ORDER BY index_name;
 ```
 
 If you do not have a SQL client installed, use the project `oracledb`

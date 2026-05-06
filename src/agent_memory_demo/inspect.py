@@ -28,6 +28,14 @@ class TableCount:
 
 
 @dataclass(frozen=True)
+class VectorStorageEvidence:
+    table_name: str
+    row_count: int
+    vector_columns: tuple[str, ...]
+    vector_indexes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class CaseState:
     case_id: str
     title: str
@@ -89,6 +97,18 @@ def build_inspection_report(
     )
 
 
+def build_vector_storage_evidence(connection: Any, *, memory_prefix: str) -> VectorStorageEvidence:
+    """Return Oracle metadata evidence for Agent Memory vector-backed chunks."""
+
+    table_name = f"{memory_prefix}RECORD_CHUNKS".upper()
+    return VectorStorageEvidence(
+        table_name=table_name,
+        row_count=_table_count(connection, table_name).row_count,
+        vector_columns=tuple(_vector_columns(connection, table_name)),
+        vector_indexes=tuple(_vector_indexes(connection, table_name)),
+    )
+
+
 def _inspection_table_names(memory_prefix: str, app_prefix: str) -> tuple[str, ...]:
     names = companion_schema_names(app_prefix)
     managed_names = tuple(
@@ -116,6 +136,36 @@ def _table_count(connection: Any, table_name: str) -> TableCount:
             raise
 
     return TableCount(table_name=table_name, row_count=int(row[0]) if row else 0)
+
+
+def _vector_columns(connection: Any, table_name: str) -> list[str]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT column_name
+            FROM user_tab_columns
+            WHERE table_name = :table_name
+              AND data_type = 'VECTOR'
+            ORDER BY column_id
+            """,
+            table_name=table_name,
+        )
+        return [str(row[0]) for row in cursor.fetchall()]
+
+
+def _vector_indexes(connection: Any, table_name: str) -> list[str]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT index_name
+            FROM user_indexes
+            WHERE table_name = :table_name
+              AND (index_type LIKE 'VECTOR%' OR index_name LIKE '%VEC%')
+            ORDER BY index_name
+            """,
+            table_name=table_name,
+        )
+        return [str(row[0]) for row in cursor.fetchall()]
 
 
 def _graph_paths(

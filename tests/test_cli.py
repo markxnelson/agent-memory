@@ -29,7 +29,7 @@ class FakePool:
     def __init__(self, connection: FakeConnection) -> None:
         self.connection = connection
 
-    def acquire(self) -> "FakePool":
+    def acquire(self) -> FakePool:
         return self
 
     def __enter__(self) -> FakeConnection:
@@ -139,6 +139,18 @@ class CliTest(unittest.TestCase):
         ), patch("agent_memory_demo.cli.reset_companion_schema"), patch(
             "agent_memory_demo.cli.seed_companion_data"
         ), patch("agent_memory_demo.cli.seed_memory_records", return_value=("mem-1",)), patch(
+            "agent_memory_demo.cli.build_vector_storage_evidence",
+            return_value=type(
+                "VectorEvidence",
+                (),
+                {
+                    "table_name": "OAM_DEMO_RECORD_CHUNKS",
+                    "row_count": 6,
+                    "vector_columns": ("EMBEDDING",),
+                    "vector_indexes": ("OAM_DEMO_RECORD_CHUNKS_EMBEDDING_VEC_I",),
+                },
+            )(),
+        ), patch(
             "agent_memory_demo.cli.explain_relationships",
             return_value={
                 "paths": [
@@ -165,6 +177,10 @@ class CliTest(unittest.TestCase):
             result = runner.invoke(app, ["verify-memory"])
 
         self.assertEqual(result.exit_code, 0)
+        self.assertIn("Agent Memory vector storage evidence", result.output)
+        self.assertIn("OAM_DEMO_RECORD_CHUNKS rows: 6", result.output)
+        self.assertIn("VECTOR columns: EMBEDDING", result.output)
+        self.assertIn("Vector indexes: OAM_DEMO_RECORD_CHUNKS_EMBEDDING_VEC_I", result.output)
         self.assertIn("Graph relationship paths", result.output)
         self.assertIn("Vector-backed similarity search results", result.output)
         self.assertIn("Acceptance: PASS", result.output)

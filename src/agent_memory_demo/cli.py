@@ -13,7 +13,7 @@ from agent_memory_demo.container import (
     start_demo_database,
 )
 from agent_memory_demo.demo import USER_ID, run_interactive_session, run_scripted_demo
-from agent_memory_demo.inspect import build_inspection_report
+from agent_memory_demo.inspect import build_inspection_report, build_vector_storage_evidence
 from agent_memory_demo.memory import MemorySetupError, create_memory_client, load_memory_factories
 from agent_memory_demo.output import color_text
 from agent_memory_demo.schema import reset_companion_schema
@@ -178,6 +178,10 @@ def _verify_memory_command(config, connection) -> None:
     seed_companion_data(connection, config.oracle_app_table_prefix)
     memory = create_memory_client(connection, config)
     seeded_memory_ids = seed_memory_records(memory)
+    vector_evidence = build_vector_storage_evidence(
+        connection,
+        memory_prefix=config.oracle_memory_table_prefix,
+    )
 
     tool_context = ToolContext(
         memory=memory,
@@ -198,6 +202,19 @@ def _verify_memory_command(config, connection) -> None:
     _write_event("progress", "")
     _write_event("memory", f"Seeded explicit memory records: {len(seeded_memory_ids)}")
     _write_event("progress", "")
+    _write_event("db", "Agent Memory vector storage evidence from Oracle metadata:")
+    _write_event("db", f"- {vector_evidence.table_name} rows: {vector_evidence.row_count}")
+    vector_columns = ", ".join(vector_evidence.vector_columns) or "none"
+    vector_indexes = ", ".join(vector_evidence.vector_indexes) or "none"
+    _write_event(
+        "db",
+        f"- VECTOR columns: {vector_columns}",
+    )
+    _write_event(
+        "db",
+        f"- Vector indexes: {vector_indexes}",
+    )
+    _write_event("progress", "")
     _write_event("db", "Graph relationship paths from Oracle SQL Property Graph:")
     for path in relationships["paths"]:
         _write_event(
@@ -213,9 +230,18 @@ def _verify_memory_command(config, connection) -> None:
         _write_event("memory", f"- [{result['record_type']}] {result['content']}")
 
     result_text = "\n".join(str(result["content"]) for result in similar_cases["results"])
-    if "case_wifi_dropout_001" in result_text:
+    if (
+        "case_wifi_dropout_001" in result_text
+        and vector_evidence.row_count > 0
+        and vector_evidence.vector_columns
+        and vector_evidence.vector_indexes
+    ):
         _write_event("progress", "")
-        _write_event("progress", "Acceptance: PASS - similar prior router case was retrieved.")
+        _write_event(
+            "progress",
+            "Acceptance: PASS - vector chunks, vector metadata, and similar prior "
+            "router case were retrieved.",
+        )
         return
 
     raise typer.Exit(code=4)
