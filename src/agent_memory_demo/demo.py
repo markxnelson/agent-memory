@@ -318,8 +318,8 @@ def run_interactive_session(
             client=openai_client,
             config=config,
             tool_context=tool_context,
-            user_message=_scoped_interactive_message(user_message),
-            instructions=DEMO_INSTRUCTIONS,
+            user_message=user_message,
+            instructions=_scoped_interactive_instructions(),
             tool_call_observer=observe_tool_call,
         )
         thread.add_messages([{"role": "assistant", "content": final_answer}])
@@ -402,11 +402,12 @@ def _summarize_tool_result(result: dict[str, Any]) -> str:
     return _compact_json(result)
 
 
-def _scoped_interactive_message(user_message: str) -> str:
+def _scoped_interactive_instructions() -> str:
     return (
-        f"{user_message}\n\n"
-        "Known demo scope: user_id=user_alex, agent_id=support_agent, "
+        f"{DEMO_INSTRUCTIONS}\n\n"
+        "Active scope: user_id=user_alex, agent_id=support_agent, "
         "current thread_id=thread_interactive_support, "
         "current case_id=case_connectivity_followup_002. "
-        "Use the Oracle memory and relationship tools when helpful."
+        "Use the Oracle memory and relationship tools when helpful, but keep "
+        "the user's message separate from these infrastructure identifiers."
     )

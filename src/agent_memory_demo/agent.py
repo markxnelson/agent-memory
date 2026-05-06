@@ -220,7 +220,10 @@ OPENAI_TOOL_SCHEMAS = [
     {
         "type": "function",
         "name": "find_related_case",
-        "description": "Find related cases using Oracle memory similarity search.",
+        "description": (
+            "Find related case-summary memories using Oracle Agent Memory "
+            "similarity search."
+        ),
         "parameters": {
             "type": "object",
             "properties": {

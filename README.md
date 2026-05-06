@@ -74,7 +74,9 @@ uv run agent-memory-demo inspect-db
 ```
 
 Starts a fresh Oracle container, seeds deterministic demo data, and prints row
-counts, JSON case state, and graph relationship paths.
+counts, JSON case state, and graph relationship paths. This command does not
+create Agent Memory records, so managed memory table counts are expected to be
+zero; use `verify-memory` or `run` to populate memory and vector chunk tables.
 
 ```bash
 uv run agent-memory-demo verify-memory
@@ -107,7 +109,8 @@ Important defaults:
 
 The OpenAI SDK drives the assistant tool-calling loop. Oracle Agent Memory uses
 LiteLLM-compatible `Embedder` and `Llm` adapters configured from the same
-environment.
+environment. `gpt-5-mini` is the verified default model and can be overridden
+with `OPENAI_MODEL` and `OPENAI_MEMORY_LLM_MODEL`.
 
 ## What To Look For
 

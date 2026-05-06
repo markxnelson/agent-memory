@@ -171,10 +171,12 @@ class InteractiveSessionTest(unittest.TestCase):
         outputs: list[str] = []
         prompts = iter(["help with router", "quit"])
         seen_messages: list[str] = []
+        seen_instructions: list[str] = []
         memory = FakeMemory()
 
         def runner(**kwargs):
             seen_messages.append(kwargs["user_message"])
+            seen_instructions.append(kwargs["instructions"])
             return "Ask for firmware."
 
         run_interactive_session(
@@ -187,8 +189,8 @@ class InteractiveSessionTest(unittest.TestCase):
             agent_turn_runner=runner,
         )
 
-        self.assertIn("help with router", seen_messages[0])
-        self.assertIn("current thread_id=thread_interactive_support", seen_messages[0])
+        self.assertEqual(seen_messages, ["help with router"])
+        self.assertIn("current thread_id=thread_interactive_support", seen_instructions[0])
         self.assertIn(INTERACTIVE_THREAD_ID, memory.threads)
         self.assertEqual(memory.threads[INTERACTIVE_THREAD_ID].messages[0][0]["role"], "user")
         self.assertEqual(memory.threads[INTERACTIVE_THREAD_ID].messages[1][0]["role"], "assistant")

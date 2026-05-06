@@ -158,6 +158,12 @@ def _interactive_command(config, connection) -> None:
 def _inspect_db_command(config, connection) -> None:
     reset_companion_schema(connection, config.oracle_app_table_prefix)
     seed_companion_data(connection, config.oracle_app_table_prefix)
+    _write_event(
+        "progress",
+        "Note: inspect-db does not create Agent Memory records, so managed "
+        "OAM_DEMO_* memory table counts remain zero here. Run `verify-memory` "
+        "or `run` to populate memory/vector tables.",
+    )
     report = build_inspection_report(
         connection,
         memory_prefix=config.oracle_memory_table_prefix,

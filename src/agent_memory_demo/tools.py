@@ -115,7 +115,12 @@ def find_related_case(
     agent_id: str | None = None,
     max_results: int = 5,
 ) -> dict[str, Any]:
-    """Find related cases using Oracle memory similarity search."""
+    """Find related case memories using Oracle Agent Memory similarity search.
+
+    The companion case table remains the relational source of truth. This tool
+    intentionally searches explicit case-summary memories so the demo can show
+    vector-backed semantic retrieval over Oracle Agent Memory record chunks.
+    """
 
     return search_memory(
         context,

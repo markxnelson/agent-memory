@@ -111,6 +111,23 @@ class CliTest(unittest.TestCase):
         seed_memory.assert_called_once()
         session.assert_called_once()
 
+    def test_inspect_db_command_explains_zero_managed_memory_counts(self) -> None:
+        runner = CliRunner()
+        config = _config()
+        connection = FakeConnection()
+
+        with _patch_common(config, connection), patch(
+            "agent_memory_demo.cli.reset_companion_schema"
+        ), patch("agent_memory_demo.cli.seed_companion_data"), patch(
+            "agent_memory_demo.cli.build_inspection_report",
+            return_value=type("Report", (), {"render": lambda self: "inspection"})(),
+        ):
+            result = runner.invoke(app, ["inspect-db"])
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertIn("managed OAM_DEMO_* memory table counts remain zero", result.output)
+        self.assertIn("verify-memory", result.output)
+
     def test_verify_memory_command_prints_graph_and_similarity_evidence(self) -> None:
         runner = CliRunner()
         config = _config()
