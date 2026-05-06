@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import json
 from typing import Any
 
-from agent_memory_demo.agent import run_agent_turn
+from agent_memory_demo.agent import ToolCall, run_agent_turn
 from agent_memory_demo.config import DemoConfig
 from agent_memory_demo.inspect import build_inspection_report
+from agent_memory_demo.output import DemoLine, render_line
 from agent_memory_demo.schema import reset_companion_schema
 from agent_memory_demo.seed import seed_companion_data, seed_memory_records
 from agent_memory_demo.tools import (
@@ -38,16 +40,17 @@ DEMO_INSTRUCTIONS = (
 class DemoTranscript:
     """Human-readable scripted-demo transcript."""
 
-    lines: tuple[str, ...]
+    lines: tuple[DemoLine, ...]
     final_answer: str
 
-    def render(self) -> str:
-        return "\n".join(self.lines)
+    def render(self, *, color: bool = False) -> str:
+        return "\n".join(render_line(line, color=color) for line in self.lines)
 
 
 AgentTurnRunner = Callable[..., str]
 PromptReader = Callable[[str], str]
 OutputWriter = Callable[[str], None]
+EventWriter = Callable[[str, str], None]
 
 
 def run_scripted_demo(
@@ -57,13 +60,22 @@ def run_scripted_demo(
     memory: Any,
     openai_client: Any,
     agent_turn_runner: AgentTurnRunner = run_agent_turn,
+    event_writer: EventWriter | None = None,
 ) -> DemoTranscript:
     """Run the deterministic demo flow against configured dependencies."""
 
-    lines: list[str] = ["Oracle AI Agent Memory scripted demo", ""]
+    lines: list[DemoLine] = []
+
+    def add(kind: str, text: str = "") -> None:
+        lines.append(DemoLine(kind=kind, text=text))
+        if event_writer is not None:
+            event_writer(kind, text)
+
+    add("title", "Oracle AI Agent Memory scripted demo")
+    add("progress")
     reset_companion_schema(connection, config.oracle_app_table_prefix)
     seed_companion_data(connection, config.oracle_app_table_prefix)
-    lines.append("Seeded companion relational, JSON, graph, and policy data.")
+    add("db", "Seeded companion relational, JSON, graph, and policy data.")
 
     thread_1 = memory.create_thread(
         thread_id=THREAD_1_ID,
@@ -86,9 +98,11 @@ def run_scripted_demo(
             ),
         },
     ]
+    add("user", f"user> {initial_messages[0]['content']}")
+    add("assistant", f"assistant> {initial_messages[1]['content']}")
     thread_1.add_messages(initial_messages)
-    lines.append("Added Thread 1 messages with durable facts for automatic extraction.")
-    lines.append("Checking for auto-extracted memories...")
+    add("progress", "Added Thread 1 messages with durable facts for automatic extraction.")
+    add("memory", "Checking for auto-extracted memories...")
 
     tool_context = ToolContext(
         memory=memory,
@@ -104,23 +118,25 @@ def run_scripted_demo(
         thread_id=THREAD_1_ID,
         max_results=5,
     )
-    lines.extend(_memory_lines("Auto-extracted or searchable memories", extracted))
+    for line in _memory_lines("Auto-extracted or searchable memories", extracted):
+        add("memory", line)
 
     explicit_memory_id = thread_1.add_memory(
         "Alex owns a Model X router with serial RX-1942 and prefers concise morning updates.",
         memory_id="mem_alex_router_preference",
     )
-    lines.append(f"Saved explicit durable memory: {explicit_memory_id}")
+    add("memory", f"Saved explicit durable memory: {explicit_memory_id}")
 
     memory.add_agent(
         AGENT_ID,
         "Support assistant: ask for router firmware before escalating Model X connectivity cases.",
     )
-    lines.append("Saved support-agent profile guidance.")
+    add("memory", "Saved support-agent profile guidance.")
     seeded_memory_ids = seed_memory_records(memory)
-    lines.append(
+    add(
+        "memory",
         f"Seeded {len(seeded_memory_ids)} explicit case and policy memories "
-        "for similarity search."
+        "for similarity search.",
     )
 
     thread_2 = memory.create_thread(
@@ -139,7 +155,8 @@ def run_scripted_demo(
             }
         ]
     )
-    lines.append("Added Thread 2 follow-up message.")
+    add("user", "user> Video calls are unstable again. Is this related to my earlier router issue?")
+    add("progress", "Added Thread 2 follow-up message.")
 
     similar_cases = find_related_case(
         tool_context,
@@ -148,10 +165,16 @@ def run_scripted_demo(
         agent_id=AGENT_ID,
         max_results=3,
     )
-    lines.extend(_memory_lines("Similarity search results for the follow-up case", similar_cases))
+    for line in _memory_lines("Similarity search results for the follow-up case", similar_cases):
+        add("memory", line)
 
     relationship_paths = explain_relationships(tool_context, user_id=USER_ID)
-    lines.extend(_relationship_lines("Graph relationship paths for user_alex", relationship_paths))
+    for line in _relationship_lines("Graph relationship paths for user_alex", relationship_paths):
+        add("db", line)
+
+    def observe_tool_call(tool_call: ToolCall, result: dict[str, Any]) -> None:
+        add("tool", f"tool> {tool_call.name}({_compact_json(tool_call.arguments)})")
+        add("db", f"result> {_summarize_tool_result(result)}")
 
     final_answer = agent_turn_runner(
         client=openai_client,
@@ -167,16 +190,19 @@ def run_scripted_demo(
             "next action, then answer with the next support step."
         ),
         instructions=DEMO_INSTRUCTIONS,
+        tool_call_observer=observe_tool_call,
     )
-    lines.append("Final assistant answer:")
-    lines.append(final_answer)
+    add("assistant", "Final assistant answer:")
+    add("assistant", final_answer)
 
     report = build_inspection_report(
         connection,
         memory_prefix=config.oracle_memory_table_prefix,
         app_prefix=config.oracle_app_table_prefix,
     )
-    lines.extend(["", report.render()])
+    add("progress")
+    for report_line in report.render().splitlines():
+        add("db", report_line)
 
     return DemoTranscript(lines=tuple(lines), final_answer=final_answer)
 
@@ -190,8 +216,15 @@ def run_interactive_session(
     prompt_reader: PromptReader,
     output_writer: OutputWriter,
     agent_turn_runner: AgentTurnRunner = run_agent_turn,
+    event_writer: EventWriter | None = None,
 ) -> None:
     """Run a simple interactive assistant loop."""
+
+    def add(kind: str, text: str) -> None:
+        if event_writer is not None:
+            event_writer(kind, text)
+        else:
+            output_writer(text)
 
     tool_context = ToolContext(
         memory=memory,
@@ -203,20 +236,26 @@ def run_interactive_session(
         AGENT_ID,
         "Support assistant: use Oracle-backed memory and relationships before answering.",
     )
+    add("memory", "Saved support-agent profile guidance.")
     thread = memory.create_thread(
         thread_id=INTERACTIVE_THREAD_ID,
         user_id=USER_ID,
         agent_id=AGENT_ID,
         metadata={"demo_step": "interactive_support"},
     )
-    output_writer("Interactive Oracle AI Agent Memory demo. Type 'quit' to exit.")
+    add("progress", "Interactive Oracle AI Agent Memory demo. Type 'quit' to exit.")
+
+    def observe_tool_call(tool_call: ToolCall, result: dict[str, Any]) -> None:
+        add("tool", f"tool> {tool_call.name}({_compact_json(tool_call.arguments)})")
+        add("db", f"result> {_summarize_tool_result(result)}")
 
     while True:
         user_message = prompt_reader("you> ").strip()
         if not user_message or user_message.lower() in {"q", "quit", "exit"}:
-            output_writer("Goodbye.")
+            add("progress", "Goodbye.")
             return
 
+        add("user", f"user> {user_message}")
         thread.add_messages([{"role": "user", "content": user_message}])
         final_answer = agent_turn_runner(
             client=openai_client,
@@ -224,9 +263,10 @@ def run_interactive_session(
             tool_context=tool_context,
             user_message=_scoped_interactive_message(user_message),
             instructions=DEMO_INSTRUCTIONS,
+            tool_call_observer=observe_tool_call,
         )
         thread.add_messages([{"role": "assistant", "content": final_answer}])
-        output_writer(f"assistant> {final_answer}")
+        add("assistant", f"assistant> {final_answer}")
 
 
 def _memory_lines(title: str, payload: dict[str, Any]) -> list[str]:
@@ -253,6 +293,31 @@ def _relationship_lines(title: str, payload: dict[str, Any]) -> list[str]:
             f"{path.get('device_id')} -> {path.get('case_id')} -> {path.get('policy_id')}"
         )
     return lines
+
+
+def _compact_json(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _summarize_tool_result(result: dict[str, Any]) -> str:
+    if "error" in result:
+        return f"error={result['error']}: {result.get('details', '')}"
+    if "results" in result:
+        return f"{len(result.get('results') or [])} memory result(s)"
+    if "paths" in result:
+        return f"{len(result.get('paths') or [])} graph path(s)"
+    if "table_counts" in result:
+        counts = result.get("table_counts") or []
+        return f"{len(counts)} table count(s)"
+    if "state" in result:
+        state = result.get("state") or {}
+        return f"case state updated: status={state.get('status', 'unknown')}"
+    if "content" in result:
+        content = str(result["content"])
+        return content[:160] + ("..." if len(content) > 160 else "")
+    if "memory_id" in result:
+        return f"saved memory_id={result['memory_id']}"
+    return _compact_json(result)
 
 
 def _scoped_interactive_message(user_message: str) -> str:

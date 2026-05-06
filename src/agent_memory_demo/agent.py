@@ -32,6 +32,7 @@ class ToolCall:
 
 
 ToolHandler = Callable[[ToolContext], dict[str, Any]]
+ToolCallObserver = Callable[[ToolCall, dict[str, Any]], None]
 
 
 def create_openai_client() -> Any:
@@ -53,6 +54,7 @@ def run_agent_turn(
     user_message: str,
     instructions: str,
     max_tool_rounds: int = 10,
+    tool_call_observer: ToolCallObserver | None = None,
 ) -> str:
     """Run one Responses API turn, executing function tools until final text."""
 
@@ -68,14 +70,18 @@ def run_agent_turn(
         if not tool_calls:
             return extract_response_text(response)
 
-        tool_outputs = [
-            {
-                "type": "function_call_output",
-                "call_id": tool_call.call_id,
-                "output": json.dumps(dispatch_tool_call(tool_context, tool_call), sort_keys=True),
-            }
-            for tool_call in tool_calls
-        ]
+        tool_outputs = []
+        for tool_call in tool_calls:
+            result = dispatch_tool_call(tool_context, tool_call)
+            if tool_call_observer is not None:
+                tool_call_observer(tool_call, result)
+            tool_outputs.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": tool_call.call_id,
+                    "output": json.dumps(result, sort_keys=True),
+                }
+            )
         response = client.responses.create(
             model=config.openai_model,
             previous_response_id=getattr(response, "id", None),

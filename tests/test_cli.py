@@ -51,12 +51,13 @@ class CliTest(unittest.TestCase):
         ), patch("agent_memory_demo.cli.create_openai_client", return_value=object()), patch(
             "agent_memory_demo.cli.run_scripted_demo",
             return_value=type("Transcript", (), {"render": lambda self: "demo transcript"})(),
-        ):
+        ) as demo:
             result = runner.invoke(app, ["run"])
 
         self.assertEqual(result.exit_code, 0)
         self.assertIn("Started Oracle demo database", result.output)
-        self.assertIn("demo transcript", result.output)
+        demo.assert_called_once()
+        self.assertIn("event_writer", demo.call_args.kwargs)
 
     def test_reset_db_command_warns_and_resets_schema(self) -> None:
         runner = CliRunner()

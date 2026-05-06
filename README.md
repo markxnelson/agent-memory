@@ -39,6 +39,14 @@ seeds deterministic data, runs a scripted support conversation, shows memory
 tool usage, prints the final assistant answer, and includes a database
 inspection report before the container is torn down.
 
+The CLI output is color-coded so the moving pieces are easier to follow:
+
+- **Green:** user messages.
+- **Magenta:** assistant messages.
+- **Yellow:** OpenAI tool calls and their JSON arguments.
+- **Blue:** Oracle database, graph, and tool-result evidence.
+- **Cyan:** progress and memory setup/search visibility.
+
 ## Commands
 
 ```bash
@@ -103,7 +111,8 @@ The scripted demo intentionally makes memory behavior visible:
 - An explicit durable memory records Alex's router and contact preferences.
 - Thread 2 retrieves earlier context for a follow-up support issue.
 - Tool calls search memory, save memory, inspect graph relationships, update
-  JSON state, and inspect database tables.
+  JSON state, and inspect database tables. The `run` command prints each tool
+  call with its JSON arguments and a compact Oracle result summary.
 - The inspection report shows managed Agent Memory tables and app-owned
   companion tables, including JSON case state and graph vertex/edge tables.
 - `verify-memory` prints explicit graph paths and vector-backed similarity

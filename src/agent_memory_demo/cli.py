@@ -15,6 +15,7 @@ from agent_memory_demo.container import (
 from agent_memory_demo.demo import USER_ID, run_interactive_session, run_scripted_demo
 from agent_memory_demo.inspect import build_inspection_report
 from agent_memory_demo.memory import MemorySetupError, create_memory_client
+from agent_memory_demo.output import color_text
 from agent_memory_demo.schema import reset_companion_schema
 from agent_memory_demo.seed import seed_companion_data, seed_memory_records
 from agent_memory_demo.tools import ToolContext, explain_relationships, find_related_case
@@ -110,7 +111,7 @@ def _load_config_or_exit(*, require_openai_key: bool = True):
 def _with_database_connection_or_exit(config, callback) -> None:
     try:
         with start_demo_database(config) as database:
-            typer.echo(f"Started Oracle demo database at {database.settings.dsn}")
+            _write_event("db", f"Started Oracle demo database at {database.settings.dsn}")
             pool = create_connection_pool(database.settings)
             with pool.acquire() as connection:
                 callback(connection)
@@ -122,30 +123,31 @@ def _with_database_connection_or_exit(config, callback) -> None:
 def _run_scripted_demo_command(config, connection) -> None:
     memory = create_memory_client(connection, config)
     client = create_openai_client()
-    transcript = run_scripted_demo(
+    run_scripted_demo(
         config=config,
         connection=connection,
         memory=memory,
         openai_client=client,
+        event_writer=_write_event,
     )
-    typer.echo(transcript.render())
 
 
 def _interactive_command(config, connection) -> None:
     reset_companion_schema(connection, config.oracle_app_table_prefix)
     seed_companion_data(connection, config.oracle_app_table_prefix)
-    typer.echo("Seeded companion relational, JSON, graph, and policy data.")
+    _write_event("db", "Seeded companion relational, JSON, graph, and policy data.")
     memory = create_memory_client(connection, config)
     seeded_memory_ids = seed_memory_records(memory)
-    typer.echo(f"Seeded {len(seeded_memory_ids)} explicit case and policy memories.")
+    _write_event("memory", f"Seeded {len(seeded_memory_ids)} explicit case and policy memories.")
     client = create_openai_client()
     run_interactive_session(
         config=config,
         connection=connection,
         memory=memory,
         openai_client=client,
-        prompt_reader=typer.prompt,
+        prompt_reader=lambda prompt: typer.prompt(color_text("user", prompt)),
         output_writer=typer.echo,
+        event_writer=_write_event,
     )
 
 
@@ -157,7 +159,8 @@ def _inspect_db_command(config, connection) -> None:
         memory_prefix=config.oracle_memory_table_prefix,
         app_prefix=config.oracle_app_table_prefix,
     )
-    typer.echo(report.render())
+    for line in report.render().splitlines():
+        _write_event("db", line)
 
 
 def _verify_memory_command(config, connection) -> None:
@@ -181,33 +184,41 @@ def _verify_memory_command(config, connection) -> None:
         max_results=5,
     )
 
-    typer.echo("Oracle AI Agent Memory live verification")
-    typer.echo("")
-    typer.echo(f"Seeded explicit memory records: {len(seeded_memory_ids)}")
-    typer.echo("")
-    typer.echo("Graph relationship paths from Oracle SQL Property Graph:")
+    _write_event("title", "Oracle AI Agent Memory live verification")
+    _write_event("progress", "")
+    _write_event("memory", f"Seeded explicit memory records: {len(seeded_memory_ids)}")
+    _write_event("progress", "")
+    _write_event("db", "Graph relationship paths from Oracle SQL Property Graph:")
     for path in relationships["paths"]:
-        typer.echo(
+        _write_event(
+            "db",
             "- "
             f"{path['user_id']} -> {path['account_id']} -> {path['device_id']} -> "
-            f"{path['case_id']} -> {path['policy_id']}"
+            f"{path['case_id']} -> {path['policy_id']}",
         )
 
-    typer.echo("")
-    typer.echo("Vector-backed similarity search results from Oracle Agent Memory:")
+    _write_event("progress", "")
+    _write_event("memory", "Vector-backed similarity search results from Oracle Agent Memory:")
     for result in similar_cases["results"]:
-        typer.echo(f"- [{result['record_type']}] {result['content']}")
+        _write_event("memory", f"- [{result['record_type']}] {result['content']}")
 
     result_text = "\n".join(str(result["content"]) for result in similar_cases["results"])
     if "case_wifi_dropout_001" in result_text:
-        typer.echo("")
-        typer.echo("Acceptance: PASS - similar prior router case was retrieved.")
+        _write_event("progress", "")
+        _write_event("progress", "Acceptance: PASS - similar prior router case was retrieved.")
         return
 
     raise typer.Exit(code=4)
 
 
 def _reset_db_command(config, connection) -> None:
-    typer.echo("Resetting app-owned companion schema. This is destructive for demo objects.")
+    _write_event("progress", "Resetting app-owned companion schema. This is destructive for demo objects.")
     reset_companion_schema(connection, config.oracle_app_table_prefix)
-    typer.echo("Companion schema reset complete.")
+    _write_event("db", "Companion schema reset complete.")
+
+
+def _write_event(kind: str, text: str) -> None:
+    if text:
+        typer.echo(color_text(kind, text))
+    else:
+        typer.echo()

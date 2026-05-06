@@ -109,6 +109,37 @@ class AgentLoopTest(unittest.TestCase):
         self.assertEqual(client.responses.calls[1]["previous_response_id"], "resp-1")
         self.assertEqual(client.responses.calls[1]["input"][0]["call_id"], "call-1")
 
+    def test_run_agent_turn_observes_tool_calls_and_results(self) -> None:
+        client = FakeClient(
+            [
+                FakeResponse(
+                    id="resp-1",
+                    output=[
+                        {
+                            "type": "function_call",
+                            "call_id": "call-1",
+                            "name": "search_memory",
+                            "arguments": json.dumps({"query": "router", "user_id": "user_alex"}),
+                        }
+                    ],
+                ),
+                FakeResponse(id="resp-2", output=[], output_text="Done."),
+            ]
+        )
+        observed = []
+
+        run_agent_turn(
+            client=client,
+            config=_config(),
+            tool_context=_context(),
+            user_message="What should we do next?",
+            instructions="Help with support.",
+            tool_call_observer=lambda tool_call, result: observed.append((tool_call, result)),
+        )
+
+        self.assertEqual(observed[0][0].name, "search_memory")
+        self.assertEqual(observed[0][1]["results"][0]["id"], "mem-1")
+
 
 def _context() -> ToolContext:
     return ToolContext(
