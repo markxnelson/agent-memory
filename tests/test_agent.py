@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent_memory_demo.agent import (
+    OPENAI_TOOL_SCHEMAS,
     AgentLoopError,
     ToolCall,
     dispatch_tool_call,
@@ -42,6 +43,14 @@ class FakeClient:
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_openai_tool_schemas_use_strict_function_calling(self) -> None:
+        for tool_schema in OPENAI_TOOL_SCHEMAS:
+            self.assertTrue(tool_schema["strict"], tool_schema["name"])
+            self.assertFalse(tool_schema["parameters"]["additionalProperties"])
+            required = set(tool_schema["parameters"]["required"])
+            properties = set(tool_schema["parameters"]["properties"])
+            self.assertEqual(required, properties, tool_schema["name"])
+
     def test_extract_tool_calls_supports_response_output_items(self) -> None:
         calls = extract_tool_calls(
             FakeResponse(

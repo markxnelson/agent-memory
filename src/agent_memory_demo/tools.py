@@ -95,6 +95,7 @@ def update_case_state(
     """Merge a JSON state patch into an app-owned support case."""
 
     names = companion_schema_names(context.app_prefix)
+    clean_state_patch = _without_null_values(state_patch)
     with context.connection.cursor() as cursor:
         cursor.execute(
             f"""
@@ -102,7 +103,7 @@ def update_case_state(
             SET state_json = JSON_MERGEPATCH(state_json, :state_patch)
             WHERE case_id = :case_id
             """,
-            state_patch=_json(state_patch),
+            state_patch=_json(clean_state_patch),
             case_id=case_id,
         )
     _commit(context.connection)
@@ -253,6 +254,10 @@ def _fetch_case_state(connection: Any, table_name: str, case_id: str) -> dict[st
 
 def _json(value: dict[str, Any]) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _without_null_values(value: dict[str, Any]) -> dict[str, Any]:
+    return {key: item for key, item in value.items() if item is not None}
 
 
 def _commit(connection: Any) -> None:

@@ -157,6 +157,41 @@ class ToolHandlersTest(unittest.TestCase):
         )
         self.assertEqual(connection.commits, 1)
 
+    def test_update_case_state_ignores_null_patch_fields(self) -> None:
+        connection = FakeConnection(
+            cursor_obj=FakeCursor(
+                results_by_keyword={
+                    "JSON_SERIALIZE": [
+                        (
+                            json.dumps(
+                                {
+                                    "status": "triage",
+                                    "next_action": "collect_router_firmware_version",
+                                }
+                            ),
+                        )
+                    ]
+                }
+            )
+        )
+        context = _context(connection=connection)
+
+        update_case_state(
+            context,
+            case_id="case_wifi_dropout_001",
+            state_patch={
+                "status": None,
+                "next_action": "collect_router_firmware_version",
+                "escalation_ready": None,
+                "notes": None,
+            },
+        )
+
+        self.assertEqual(
+            json.loads(connection.cursor_obj.execute_kwargs[0]["state_patch"]),
+            {"next_action": "collect_router_firmware_version"},
+        )
+
     def test_explain_relationships_returns_graph_paths(self) -> None:
         connection = FakeConnection(
             cursor_obj=FakeCursor(
