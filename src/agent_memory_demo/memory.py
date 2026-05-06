@@ -21,6 +21,7 @@ class MemoryFactories:
     embedder_cls: Callable[..., Any]
     llm_cls: Callable[..., Any]
     create_if_necessary_policy: Any
+    recreate_policy: Any
 
 
 def create_memory_client(
@@ -28,15 +29,17 @@ def create_memory_client(
     config: DemoConfig,
     *,
     factories: MemoryFactories | None = None,
+    schema_policy: Any | None = None,
 ) -> Any:
     """Create an Oracle AI Agent Memory client for the demo."""
 
     resolved_factories = factories or load_memory_factories()
+    resolved_schema_policy = schema_policy or resolved_factories.create_if_necessary_policy
     return resolved_factories.memory_cls(
         connection=connection,
         embedder=resolved_factories.embedder_cls(model=config.openai_embedding_model),
         llm=resolved_factories.llm_cls(model=config.openai_memory_llm_model),
-        schema_policy=resolved_factories.create_if_necessary_policy,
+        schema_policy=resolved_schema_policy,
         table_name_prefix=config.oracle_memory_table_prefix,
     )
 
@@ -57,4 +60,5 @@ def load_memory_factories() -> MemoryFactories:
         embedder_cls=Embedder,
         llm_cls=Llm,
         create_if_necessary_policy=SchemaPolicy.CREATE_IF_NECESSARY,
+        recreate_policy=SchemaPolicy.RECREATE,
     )

@@ -39,6 +39,12 @@ seeds deterministic data, runs a scripted support conversation, shows memory
 tool usage, prints the final assistant answer, and includes a database
 inspection report before the container is torn down.
 
+Before the capstone OpenAI agent turn, `run` walks through the core
+`oracleagentmemory` API directly. You will see labelled calls for user and agent
+profiles, thread creation, message ingestion, durable memory, `memory.get_thread`,
+`thread.search`, broad-vs-exact thread matching, cross-user scope isolation,
+`thread.get_context_card`, and `thread.get_summary`.
+
 The CLI output is color-coded so the moving pieces are easier to follow:
 
 - **Green:** user messages.
@@ -82,7 +88,8 @@ vector-backed similar-case retrieval.
 uv run agent-memory-demo reset-db
 ```
 
-Exercises the destructive companion-schema reset path inside a command-scoped
+Exercises the destructive companion-schema reset path and recreates the managed
+Agent Memory schema with `SchemaPolicy.RECREATE` inside a command-scoped
 container.
 
 ## Configuration
@@ -106,10 +113,14 @@ environment.
 
 The scripted demo intentionally makes memory behavior visible:
 
+- The demo creates both user and agent actor profiles.
 - Thread 1 stores a support conversation containing durable facts.
 - The demo prints `Checking for auto-extracted memories...`.
 - An explicit durable memory records Alex's router and contact preferences.
 - Thread 2 retrieves earlier context for a follow-up support issue.
+- The walkthrough reopens Thread 1 by ID, shows broad vs exact `thread.search`
+  behavior, demonstrates that `user_blair` cannot see Alex's memories, and
+  prints Thread 1's context card and summary.
 - Tool calls search memory, save memory, inspect graph relationships, update
   JSON state, and inspect database tables. The `run` command prints each tool
   call with its JSON arguments and a compact Oracle result summary.

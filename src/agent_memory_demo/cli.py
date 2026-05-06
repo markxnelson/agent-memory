@@ -14,7 +14,7 @@ from agent_memory_demo.container import (
 )
 from agent_memory_demo.demo import USER_ID, run_interactive_session, run_scripted_demo
 from agent_memory_demo.inspect import build_inspection_report
-from agent_memory_demo.memory import MemorySetupError, create_memory_client
+from agent_memory_demo.memory import MemorySetupError, create_memory_client, load_memory_factories
 from agent_memory_demo.output import color_text
 from agent_memory_demo.schema import reset_companion_schema
 from agent_memory_demo.seed import seed_companion_data, seed_memory_records
@@ -91,7 +91,7 @@ def verify_memory() -> None:
 
 @app.command("reset-db")
 def reset_db() -> None:
-    """Exercise the destructive demo schema reset path."""
+    """Exercise the destructive companion and managed memory schema reset path."""
 
     config = _load_config_or_exit(require_openai_key=False)
     _with_database_connection_or_exit(
@@ -212,9 +212,20 @@ def _verify_memory_command(config, connection) -> None:
 
 
 def _reset_db_command(config, connection) -> None:
-    _write_event("progress", "Resetting app-owned companion schema. This is destructive for demo objects.")
+    _write_event(
+        "progress",
+        "Resetting app-owned companion schema and managed Agent Memory schema. "
+        "This is destructive for demo objects.",
+    )
     reset_companion_schema(connection, config.oracle_app_table_prefix)
-    _write_event("db", "Companion schema reset complete.")
+    factories = load_memory_factories()
+    create_memory_client(
+        connection,
+        config,
+        factories=factories,
+        schema_policy=factories.recreate_policy,
+    )
+    _write_event("db", "Companion and managed Agent Memory schema reset complete.")
 
 
 def _write_event(kind: str, text: str) -> None:

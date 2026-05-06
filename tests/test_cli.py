@@ -66,12 +66,21 @@ class CliTest(unittest.TestCase):
 
         with _patch_common(config, connection), patch(
             "agent_memory_demo.cli.reset_companion_schema"
-        ) as reset:
+        ) as reset, patch("agent_memory_demo.cli.load_memory_factories") as factories, patch(
+            "agent_memory_demo.cli.create_memory_client"
+        ) as create_memory:
+            factories.return_value.recreate_policy = "recreate"
             result = runner.invoke(app, ["reset-db"])
 
         self.assertEqual(result.exit_code, 0)
         self.assertIn("destructive", result.output)
         reset.assert_called_once_with(connection, "OAM_DEMO_APP_")
+        create_memory.assert_called_once_with(
+            connection,
+            config,
+            factories=factories.return_value,
+            schema_policy="recreate",
+        )
 
     def test_interactive_command_invokes_interactive_session(self) -> None:
         runner = CliRunner()

@@ -30,11 +30,32 @@ class FakeThread:
         self.memories.append({"content": content, "memory_id": memory_id})
         return memory_id or "generated-memory-id"
 
+    def search(self, query: str, **kwargs: Any) -> list[FakeSearchResult]:
+        exact_thread_match = kwargs.get("exact_thread_match", False)
+        if exact_thread_match:
+            return []
+        return [
+            FakeSearchResult(
+                FakeRecord(
+                    id="thread-search-1",
+                    record_type="memory",
+                    content="Thread search found Alex's router preference.",
+                )
+            )
+        ]
+
+    def get_context_card(self, **kwargs: Any):
+        return type("ContextCard", (), {"content": "Context card with router history."})()
+
+    def get_summary(self, **kwargs: Any):
+        return type("Summary", (), {"content": "Thread summary about router dropouts."})()
+
 
 class FakeMemory:
     def __init__(self) -> None:
         self.threads: dict[str, FakeThread] = {}
         self.agent_profiles: list[tuple[str, str]] = []
+        self.user_profiles: list[tuple[str, str]] = []
         self.memories: list[dict[str, Any]] = []
 
     def create_thread(self, thread_id: str, **kwargs: Any) -> FakeThread:
@@ -43,6 +64,10 @@ class FakeMemory:
         return thread
 
     def search(self, **kwargs: Any) -> list[FakeSearchResult]:
+        scope = kwargs.get("scope")
+        user_id = scope["user_id"] if isinstance(scope, dict) else getattr(scope, "user_id", None)
+        if user_id == "user_blair":
+            return []
         return [
             FakeSearchResult(
                 FakeRecord(
@@ -57,9 +82,16 @@ class FakeMemory:
         self.agent_profiles.append((agent_id, information))
         return agent_id
 
+    def add_user(self, user_id: str, information: str) -> str:
+        self.user_profiles.append((user_id, information))
+        return user_id
+
     def add_memory(self, content: str, **kwargs: Any) -> str:
         self.memories.append({"content": content, **kwargs})
         return kwargs.get("memory_id") or "generated-memory-id"
+
+    def get_thread(self, thread_id: str) -> FakeThread:
+        return self.threads[thread_id]
 
 
 class ScriptedDemoTest(unittest.TestCase):
@@ -99,6 +131,7 @@ class ScriptedDemoTest(unittest.TestCase):
             "mem_alex_router_preference",
         )
         self.assertEqual(memory.agent_profiles[0][0], "support_agent")
+        self.assertEqual(memory.user_profiles[0][0], "user_alex")
         self.assertTrue(
             any(
                 call["memory_id"] == "mem_case_wifi_dropout_001_summary"
@@ -108,6 +141,11 @@ class ScriptedDemoTest(unittest.TestCase):
         self.assertIn("Checking for auto-extracted memories", transcript.render())
         self.assertIn("Similarity search results for the follow-up case", transcript.render())
         self.assertIn("Graph relationship paths for user_alex", transcript.render())
+        self.assertIn("Calling: memory.get_thread('thread_initial_support')", transcript.render())
+        self.assertIn("Thread 2 broad thread.search", transcript.render())
+        self.assertIn("Scope isolation search for user_blair", transcript.render())
+        self.assertIn("Thread 1 context card", transcript.render())
+        self.assertIn("Thread 1 summary", transcript.render())
         self.assertEqual(transcript.final_answer, "Ask for firmware before escalation.")
 
 

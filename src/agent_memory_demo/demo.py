@@ -77,6 +77,13 @@ def run_scripted_demo(
     seed_companion_data(connection, config.oracle_app_table_prefix)
     add("db", "Seeded companion relational, JSON, graph, and policy data.")
 
+    add("tool", f"Calling: memory.add_user({USER_ID!r}, ...)")
+    user_profile_id = memory.add_user(
+        USER_ID,
+        "Alex - River House account, prefers concise updates before 10 AM.",
+    )
+    add("memory", f"Result: user actor profile = {user_profile_id}")
+
     thread_1 = memory.create_thread(
         thread_id=THREAD_1_ID,
         user_id=USER_ID,
@@ -127,6 +134,7 @@ def run_scripted_demo(
     )
     add("memory", f"Saved explicit durable memory: {explicit_memory_id}")
 
+    add("tool", f"Calling: memory.add_agent({AGENT_ID!r}, ...)")
     memory.add_agent(
         AGENT_ID,
         "Support assistant: ask for router firmware before escalating Model X connectivity cases.",
@@ -158,6 +166,56 @@ def run_scripted_demo(
     add("user", "user> Video calls are unstable again. Is this related to my earlier router issue?")
     add("progress", "Added Thread 2 follow-up message.")
 
+    add("tool", f"Calling: memory.get_thread({THREAD_1_ID!r})")
+    reopened_thread_1 = memory.get_thread(THREAD_1_ID)
+    add("memory", f"Result: reopened thread id = {THREAD_1_ID}")
+
+    add("tool", "Calling: thread_2.search(..., exact_thread_match=False)")
+    broad_thread_results = thread_2.search(
+        "router RX-1942 morning updates",
+        exact_thread_match=False,
+        max_results=3,
+    )
+    for line in _memory_lines(
+        "Thread 2 broad thread.search results",
+        _search_results_payload("router RX-1942 morning updates", broad_thread_results),
+    ):
+        add("memory", line)
+
+    add("tool", "Calling: thread_2.search(..., exact_thread_match=True)")
+    exact_thread_results = thread_2.search(
+        "router RX-1942 morning updates",
+        exact_thread_match=True,
+        max_results=3,
+    )
+    for line in _memory_lines(
+        "Thread 2 exact thread.search results",
+        _search_results_payload("router RX-1942 morning updates", exact_thread_results),
+    ):
+        add("memory", line)
+
+    add("tool", "Calling: memory.search(..., SearchScope(user_id='user_blair'))")
+    blair_results = search_memory(
+        tool_context,
+        query="router RX-1942 concise updates before 10 AM",
+        user_id="user_blair",
+        agent_id=AGENT_ID,
+        max_results=3,
+    )
+    for line in _memory_lines("Scope isolation search for user_blair", blair_results):
+        add("memory", line)
+
+    add("tool", "Calling: reopened_thread_1.get_context_card()")
+    context_card = reopened_thread_1.get_context_card(
+        max_relevant_results=3,
+        max_recent_messages=3,
+    )
+    add("memory", f"Thread 1 context card: {_short_text(_object_content(context_card), 500)}")
+
+    add("tool", "Calling: reopened_thread_1.get_summary()")
+    summary = reopened_thread_1.get_summary()
+    add("memory", f"Thread 1 summary: {_short_text(_object_content(summary), 500)}")
+
     similar_cases = find_related_case(
         tool_context,
         case_id_or_query="unstable video calls with packet loss on Model X router",
@@ -180,16 +238,15 @@ def run_scripted_demo(
         client=openai_client,
         config=config,
         tool_context=tool_context,
-        user_message=(
-            "Video calls are unstable again. Known scope: user_id=user_alex, "
-            "agent_id=support_agent, current thread_id=thread_followup_support, "
-            "current case_id=case_connectivity_followup_002. Use memory and "
-            "similarity, relationship, and case-state tools to connect this to "
-            "router RX-1942, Alex's preferences, prior similar cases, and the "
-            "required support policy. Update the current case state with the "
-            "next action, then answer with the next support step."
+        user_message="Video calls are unstable again. Is this related to my earlier router issue?",
+        instructions=(
+            f"{DEMO_INSTRUCTIONS}\n\n"
+            f"Active scope: user_id={USER_ID}, agent_id={AGENT_ID}, "
+            f"thread_id={THREAD_2_ID}, case_id=case_connectivity_followup_002. "
+            "Use memory, similarity, relationship, and case-state tools to connect the "
+            "user's follow-up to router RX-1942, prior similar cases, and the required "
+            "support policy. Update the current case state with the next action."
         ),
-        instructions=DEMO_INSTRUCTIONS,
         tool_call_observer=observe_tool_call,
     )
     add("assistant", "Final assistant answer:")
@@ -293,6 +350,31 @@ def _relationship_lines(title: str, payload: dict[str, Any]) -> list[str]:
             f"{path.get('device_id')} -> {path.get('case_id')} -> {path.get('policy_id')}"
         )
     return lines
+
+
+def _search_results_payload(query: str, results: list[Any]) -> dict[str, Any]:
+    return {
+        "query": query,
+        "results": [_search_result_dict(result) for result in results],
+    }
+
+
+def _search_result_dict(result: Any) -> dict[str, Any]:
+    record = getattr(result, "record", None)
+    return {
+        "id": getattr(result, "id", getattr(record, "id", None)),
+        "record_type": getattr(record, "record_type", None),
+        "content": getattr(result, "content", getattr(record, "content", None)),
+    }
+
+
+def _object_content(value: Any) -> str:
+    return str(getattr(value, "content", value))
+
+
+def _short_text(value: str, limit: int) -> str:
+    value = " ".join(value.split())
+    return value[:limit] + ("..." if len(value) > limit else "")
 
 
 def _compact_json(value: dict[str, Any]) -> str:
